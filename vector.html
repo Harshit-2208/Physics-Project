@@ -327,6 +327,10 @@
         <button id="btnShareLink" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition inline-flex items-center gap-1">
           <span aria-hidden="true">&#128279;</span> Share
         </button>
+
+        <button id="btnOpenDocs" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition inline-flex items-center gap-1">
+          <span aria-hidden="true">&#128196;</span> Docs &amp; FBD
+        </button>
       </div>
     </div>
   </header>
@@ -974,6 +978,39 @@
 
       <div id="challengeCardsList" class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[70dvh] overflow-y-auto">
         <!-- Populated by JS -->
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Project 26 README & Free Body Diagram Viewer -->
+  <dialog id="readmeDialog" closedby="any" class="bg-slate-900 text-slate-100 border border-slate-700 rounded-2xl max-w-3xl w-[calc(100%-1.5rem)] p-0 shadow-2xl">
+    <div class="flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-100">Project 26: Documentation &amp; FBD</h2>
+            <span id="readmeSourcePill" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300">
+              README.md
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            NST-SVYASA B.Tech First Year &bull; OpenStax University Physics &sect;15.5 (Damped Oscillations)
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="./README.md" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-400/40 text-xs font-semibold text-sky-200 transition">
+            Open README.md
+          </a>
+          <form method="dialog">
+            <button type="submit" aria-label="Close project documentation dialog" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300">
+              Close
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div id="readmeDialogBody" class="p-4 sm:p-5 space-y-4 max-h-[72dvh] overflow-y-auto text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <!-- Populated dynamically from ./README.md when hosted, with synced offline fallback -->
       </div>
     </div>
   </dialog>
@@ -5665,6 +5702,188 @@
       }
     }
 
+    let readmeLoaded = false;
+
+    function formatLatexReadable(tex) {
+      return tex
+        .replace(/\\text\{([^}]*)\}/g, '$1')
+        .replace(/\\vec\{([^}]*)\}/g, '$1\u20D7')
+        .replace(/\\ddot\{([^}]*)\}/g, '$1\u0308')
+        .replace(/\\dot\{([^}]*)\}/g, '$1\u0307')
+        .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1) / ($2)')
+        .replace(/\\sqrt\{([^}]*)\}/g, '√($1)')
+        .replace(/\\arctan/g, 'arctan').replace(/\\cos/g, 'cos').replace(/\\sin/g, 'sin')
+        .replace(/\\sum_\{([^}]*)\}\^\{([^}]*)\}/g, 'Σ[$1..$2]')
+        .replace(/\\sum/g, 'Σ')
+        .replace(/\\omega_0/g, 'ω₀').replace(/\\zeta/g, 'ζ').replace(/\\theta/g, 'θ')
+        .replace(/\\alpha/g, 'α').replace(/\\phi/g, 'φ').replace(/\\mu/g, 'μ')
+        .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\approx/g, '≈')
+        .replace(/\\rightarrow/g, '→').replace(/\\cdot/g, '·').replace(/\\circ/g, '°')
+        .replace(/\\left|\\right|\\qquad|\\,|\\!|\\\s/g, ' ')
+        .replace(/\^2/g, '²').replace(/\{|\}/g, '').replace(/\s{2,}/g, ' ').trim();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderInlineMd(raw) {
+      let s = escapeHtml(raw);
+      s = s.replace(/\$([^$]+)\$/g, (_, m) => `<code class="px-1 py-0.5 rounded bg-slate-800/90 text-sky-300 font-mono-tech text-[11px]">${formatLatexReadable(m)}</code>`);
+      s = s.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono-tech text-[11px]">$1</code>');
+      s = s.replace(/\[([^\]]+)\]\((\.\/[A-Za-z0-9._-]+)\)/g, '<a href="$2" class="text-sky-400 underline hover:text-sky-300">$1</a>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-100 font-semibold">$1</strong>');
+      s = s.replace(/\*([^*]+)\*/g, '<em class="text-slate-300">$1</em>');
+      return s;
+    }
+
+    function renderMarkdownToSafeHtml(md) {
+      const lines = md.replace(/\r\n/g, '\n').split('\n');
+      const out = [];
+      let inCode = false, codeBuf = [];
+      let inList = false, listTag = 'ul';
+
+      const closeList = () => {
+        if (inList) {
+          out.push(`</${listTag}>`);
+          inList = false;
+        }
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        if (trimmed.startsWith('```')) {
+          closeList();
+          if (!inCode) {
+            inCode = true;
+            codeBuf = [];
+          } else {
+            out.push(`<pre class="bg-slate-950 border border-slate-800 rounded-lg p-3 overflow-x-auto text-[11px] font-mono-tech text-slate-300">${escapeHtml(codeBuf.join('\n'))}</pre>`);
+            inCode = false;
+          }
+          continue;
+        }
+        if (inCode) {
+          codeBuf.push(line);
+          continue;
+        }
+        if (!trimmed) {
+          closeList();
+          continue;
+        }
+        if (/^---+$/.test(trimmed)) {
+          closeList();
+          out.push('<hr class="border-slate-800 my-2">');
+          continue;
+        }
+        if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
+          closeList();
+          const eq = formatLatexReadable(trimmed.slice(2, -2));
+          out.push(`<div class="bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-2 font-mono-tech text-xs text-sky-300 text-center">${escapeHtml(eq)}</div>`);
+          continue;
+        }
+        if (trimmed.startsWith('### ')) {
+          closeList();
+          out.push(`<h3 class="text-sm font-bold text-sky-300 pt-1">${renderInlineMd(trimmed.slice(4))}</h3>`);
+          continue;
+        }
+        if (trimmed.startsWith('## ')) {
+          closeList();
+          out.push(`<h3 class="text-sm sm:text-base font-bold text-slate-100 border-b border-slate-800 pb-1 pt-2">${renderInlineMd(trimmed.slice(3))}</h3>`);
+          continue;
+        }
+        if (trimmed.startsWith('# ')) {
+          closeList();
+          out.push(`<div class="text-base font-bold text-white">${renderInlineMd(trimmed.slice(2))}</div>`);
+          continue;
+        }
+        if (trimmed.startsWith('> ')) {
+          closeList();
+          out.push(`<blockquote class="border-l-2 border-amber-400/70 bg-amber-950/20 px-3 py-2 rounded-r-lg text-xs text-amber-200/90">${renderInlineMd(trimmed.slice(2))}</blockquote>`);
+          continue;
+        }
+        const olMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+        if (olMatch) {
+          if (!inList || listTag !== 'ol') {
+            closeList();
+            listTag = 'ol';
+            inList = true;
+            out.push('<ol class="list-decimal list-inside space-y-1.5 pl-1">');
+          }
+          out.push(`<li>${renderInlineMd(olMatch[2])}</li>`);
+          continue;
+        }
+        if (trimmed.startsWith('- ')) {
+          if (!inList || listTag !== 'ul') {
+            closeList();
+            listTag = 'ul';
+            inList = true;
+            out.push('<ul class="list-disc list-inside space-y-1 pl-1">');
+          }
+          out.push(`<li>${renderInlineMd(trimmed.slice(2))}</li>`);
+          continue;
+        }
+        closeList();
+        out.push(`<p>${renderInlineMd(trimmed)}</p>`);
+      }
+      closeList();
+      return out.join('\n');
+    }
+
+    const FALLBACK_README_MD = `# Project 26: Spacecraft Landing-Leg Mechanism Simulator
+**B.Tech First Year | NST-SVYASA End-Semester Project** — *OpenStax University Physics §15.5 (Damped Oscillations)*
+
+## Governing Physics (OpenStax §15.5)
+$$k_{\\text{eff}} = 4 k_{\\text{leg}} \\cos^2(\\theta)$$
+$$b_{\\text{crit}} = \\sqrt{4 m k_{\\text{eff}}}, \\qquad b_{\\text{eff}} = \\zeta b_{\\text{crit}}, \\qquad \\omega_0 = \\sqrt{\\frac{k_{\\text{eff}}}{m}}$$
+$$m\\ddot{y} + b_{\\text{eff}}\\dot{y} + k_{\\text{eff}}y = mg$$
+$$E_{\\text{total}} = E_k + E_g + E_s + E_d$$
+
+## Free Body Diagram (FBD) Summary
+1. **Free Fall / Powered Approach:** Downward gravity $m\\vec{g}$ (plus main & side thrusters in Powered Landing mode); $E_g \\rightarrow E_k$.
+2. **Touchdown & Compression:** Downward $m\\vec{g}$, axial spring $F_s = k_{\\text{leg}} s$ (+ 50 mm end stop), axial damper $F_d = b_{\\text{leg}} \\dot{s}$, and Coulomb friction $|f_t| \\le \\mu F_n$; peak G occurs here.
+3. **Settled Static Equilibrium:** $m\\vec{g} = \\sum F_{n,i}$ with $\\dot{y} = 0$; static tip-over limit $\\alpha_{\\max} = \\arctan((R_{\\text{foot}}\\cos 45^\\circ)/h_{\\text{CoM}})$.
+
+## Connected Files
+- \`index.html\` — Entry point redirecting to \`vector.html\`
+- \`vector.html\` — 3D simulator (Drop Test + Powered Landing, 12 challenges, highlighted damage zones, MPU-6050 CSV)
+- \`README.md\` — Full project documentation (click **Open README.md** above)`;
+
+    async function openProjectDocsDialog() {
+      const dlg = document.getElementById('readmeDialog');
+      const body = document.getElementById('readmeDialogBody');
+      const pill = document.getElementById('readmeSourcePill');
+      if (!dlg || !body) return;
+
+      dlg.showModal();
+      if (readmeLoaded) return;
+
+      const isHttp = window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+      if (isHttp && typeof fetch === 'function') {
+        try {
+          const resp = await fetch('./README.md', { cache: 'no-cache' });
+          if (resp.ok) {
+            const text = await resp.text();
+            body.innerHTML = renderMarkdownToSafeHtml(text);
+            if (pill) pill.textContent = 'Live from ./README.md';
+            readmeLoaded = true;
+            return;
+          }
+        } catch {
+          // Fall back cleanly to synced offline copy
+        }
+      }
+      body.innerHTML = renderMarkdownToSafeHtml(FALLBACK_README_MD);
+      if (pill) pill.textContent = 'Synced Copy (./README.md)';
+      readmeLoaded = true;
+    }
+
     let toastTimer = null;
     function showToast(msg) {
       const el = document.getElementById('toastBanner');
@@ -5840,6 +6059,15 @@
       document.getElementById('btnOpenChallenges').addEventListener('click', () => {
         renderChallengeDialog();
         chDialog.showModal();
+      });
+
+      // Project Documentation & FBD dialog (connected to ./README.md)
+      const readmeDialog = document.getElementById('readmeDialog');
+      readmeDialog.addEventListener('click', e => {
+        if (e.target === readmeDialog) readmeDialog.close();
+      });
+      document.getElementById('btnOpenDocs').addEventListener('click', () => {
+        openProjectDocsDialog();
       });
       document.getElementById('btnExitChallenge').addEventListener('click', exitChallenge);
       document.getElementById('btnToggleHint').addEventListener('click', () => {
