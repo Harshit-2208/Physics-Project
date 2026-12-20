@@ -273,14 +273,15 @@
       telG.className = 'text-base sm:text-lg font-bold font-mono-tech text-amber-400 mt-0.5';
     }
 
-    // 5-Pill Safety & Informational Criteria Strip (includes Splay Margin)
-    setCritPill('crit-stroke', 'Stroke', !s.strokeFail, `${s.yMax_mm.toFixed(1)}/${P.MAX_STROKE_MM} mm`);
+    // 5-Pill Safety & Informational Criteria Strip (includes Splay Margin & magic-number tooltips)
+    setCritPill('crit-stroke', 'Stroke', !s.strokeFail, `${s.yMax_mm.toFixed(1)}/${P.MAX_STROKE_MM} mm`, false,
+      'Axial strut stroke limit 50 mm; stiff mechanical end stop (k_stop = 80 kN/m, damping ratio 0.65) engages past 50 mm.');
     setCritPill('crit-gload', 'Load Factor', !s.gFail, `${s.gMax.toFixed(1)}/${params.gLimit.toFixed(1)} G`, false,
       'Total ground-reaction force divided by m·9.81 (includes 1 G static weight at rest and ground friction).');
     setCritPill('crit-bounce', 'Bounce', !s.bounced, s.bounced ? 'Bounced' : 'None', true,
-      'Chosen threshold: all 4 legs > 1.5 mm clear of the ground after initial contact.');
+      'Chosen threshold (not a physical limit): all 4 legs > 1.5 mm clear of the ground after initial contact.');
     setCritPill('crit-tip', 'Stability', !s.tippedOver, s.tippedOver ? 'Tipped' : 'Upright', false,
-      'Chosen tip-over thresholds: relative tilt > 48°, chassis contact with tilt > 15°, or final tilt > 30°.');
+      'Chosen tip-over thresholds: relative tilt > 48°, chassis contact (k_ch = 25 kN/m) with tilt > 15°, or final tilt > 30°.');
 
     const sp = s.splay;
     const spSign = sp.activeMargin >= 0 ? '+' : '';

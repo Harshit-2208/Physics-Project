@@ -1,0 +1,89 @@
+{
+  "viewports": [
+    {
+      "vp": "1920x1080",
+      "pageScrollY": false,
+      "pageScrollX": false,
+      "panelScrollable": true,
+      "status": "✓ SAFE SMOOTH LANDING",
+      "fallback": true,
+      "secHidden": false,
+      "threeLoaded": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+      ],
+      "pageErrors": []
+    },
+    {
+      "vp": "1366x768",
+      "pageScrollY": false,
+      "pageScrollX": false,
+      "panelScrollable": true,
+      "status": "✓ SAFE SMOOTH LANDING",
+      "fallback": true,
+      "secHidden": false,
+      "threeLoaded": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+      ],
+      "pageErrors": []
+    },
+    {
+      "vp": "768x1024",
+      "pageScrollY": false,
+      "pageScrollX": false,
+      "panelScrollable": true,
+      "status": "✓ SAFE SMOOTH LANDING",
+      "fallback": true,
+      "secHidden": false,
+      "threeLoaded": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+      ],
+      "pageErrors": []
+    },
+    {
+      "vp": "390x844",
+      "pageScrollY": false,
+      "pageScrollX": false,
+      "panelScrollable": true,
+      "status": "✓ SAFE SMOOTH LANDING",
+      "fallback": true,
+      "secHidden": true,
+      "threeLoaded": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+      ],
+      "pageErrors": []
+    }
+  ],
+  "interactive": {
+    "eqCheck": {
+      "hudT": "0.627 s",
+      "hudG": "1.00 G",
+      "fbdEqBar": "ΣF_y = N (14.7 N) − mg (14.7 N) = m·a_y = +0.0 N  (a_y = +0.00 m/s², LF = 1.00 G)",
+      "fbdMg": "14.7 N",
+      "fbdFn": "N = 14.7 N"
+    },
+    "underStatus": "⚠ BOUNCED — UNDERDAMPED",
+    "fastStatus": "✓ SAFE SMOOTH LANDING",
+    "overStatus": "✕ LOAD LIMIT EXCEEDED (35.9 > 22.0 G)",
+    "peakCompEq": "ΣF_y = N (56.9 N) − mg (14.7 N) = m·a_y = +42.2 N  (a_y = +28.13 m/s², LF = 3.87 G)",
+    "slopeStatus": {
+      "badge": "✕ TIPPED OVER",
+      "valDisabled": true
+    }
+  }
+}

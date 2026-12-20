@@ -87,26 +87,26 @@
             <button type="button" data-camera="leg" title="Leg close-up camera (Shortcut: 3)" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 backdrop-blur-sm transition">
               3: Leg
             </button>
-            <button id="btnCamFollow" type="button" title="Toggle Follow CoM camera (Shortcut: F)" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-300 backdrop-blur-sm transition">
+            <button id="btnCamFollow" type="button" title="Toggle Follow CoM camera (Shortcut: F)" class="vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-300 backdrop-blur-sm transition">
               Follow
             </button>
-            <button id="btnToggleVectors" type="button" title="Toggle 3D F_n / F_t force arrows" class="vp-cam-btn px-2 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-800 border border-sky-500/60 text-[11px] font-medium text-sky-200 backdrop-blur-sm transition">
+            <button id="btnToggleVectors" type="button" title="Toggle 3D F_n / F_t force arrows" class="vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-800 border border-sky-500/60 text-[11px] font-medium text-sky-200 backdrop-blur-sm transition">
               Vectors
             </button>
-            <button id="btnPosterView" type="button" title="Fixed poster framing with labels on and HUD hidden" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-200 backdrop-blur-sm transition">
-              Poster View
+            <button id="btnPosterView" type="button" title="Fixed framing with leg labels on and HUD hidden for clean screenshots" class="vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-200 backdrop-blur-sm transition">
+              Clean View
             </button>
-            <button id="btnVpPng" type="button" title="Save 3D viewport screenshot as PNG" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-emerald-300 backdrop-blur-sm transition">
+            <button id="btnVpPng" type="button" title="Save 3D viewport screenshot as PNG" class="vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-emerald-300 backdrop-blur-sm transition">
               &#8681; PNG
             </button>
-            <button id="btnVpWebm" type="button" title="Record a short WebM video clip of the 3D landing" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-purple-300 backdrop-blur-sm transition">
+            <button id="btnVpWebm" type="button" title="Record a short WebM video clip of the 3D landing" class="vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-purple-300 backdrop-blur-sm transition">
               &#9679; WebM
             </button>
           </div>
 
           <div class="flex items-center gap-1.5 pointer-events-auto">
             <button id="btnExitPosterView" type="button" hidden class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white shadow">
-              Exit Poster View
+              Exit Clean View
             </button>
             <div id="statusBadge" role="status" aria-live="polite" class="vp-badge vp-hide-poster px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide border backdrop-blur-md">
               &check; SAFE SMOOTH LANDING
@@ -434,9 +434,9 @@
           <div class="flex flex-wrap items-center gap-1.5">
             <select id="fbdThemeSelect" aria-label="FBD theme for view and PNG export" class="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] text-slate-200">
               <option value="dark">Dark FBD</option>
-              <option value="light">Light (Poster)</option>
+              <option value="light">Light FBD</option>
             </select>
-            <button id="btnExportFbdPng" type="button" title="Export crisp FBD PNG at 2400 x 1400 px for poster" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-sky-300 transition">
+            <button id="btnExportFbdPng" type="button" title="Export crisp FBD PNG at 2400 x 1400 px" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-sky-300 transition">
               &#8681; 2400px PNG
             </button>
             <button id="btnToggleFbd" type="button" aria-expanded="true" aria-controls="fbdPanelBody" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-300 transition">
@@ -780,9 +780,9 @@
         </div>
       </details>
 
-      <!-- Task 4d & Task 7: CAD, Dimensions & 1:10 Scaling Note -->
+      <!-- Key Dimensions & 1:10 Scaling Note -->
       <details id="secCadScale" class="panel-disclosure">
-        <summary>CAD, Key Dimensions &amp; 1:10 Scaling Note</summary>
+        <summary>Key Dimensions &amp; 1:10 Scaling Note</summary>
         <div class="px-3.5 pb-3.5 pt-1 space-y-3 text-xs text-slate-300">
           <!-- Scaling Note + Opt-In 1:10 Froude/Cauchy Scaling Helper -->
           <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-2">
@@ -830,25 +830,6 @@
                 <tr><td class="py-1 pr-2 font-sans text-slate-300">Default Mass / Leg Angle</td><td class="py-1 px-2 text-sky-300">1.50 kg / 35&deg;</td><td class="py-1 px-2 text-slate-400">Not auto-scaled</td><td class="py-1 pl-2 text-slate-400">DEFAULT_PARAMS</td></tr>
               </tbody>
             </table>
-          </div>
-
-          <!-- CAD Deliverable Placeholders (no fabricated files) -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-            <div class="border border-dashed border-slate-700 rounded-lg p-3 bg-slate-950/60 text-center space-y-1">
-              <div class="font-mono-tech text-amber-300 font-semibold">[CAD Placeholder]</div>
-              <div class="font-mono-tech text-slate-300">assets/cad/leg.png</div>
-              <div class="text-slate-500">Single telescopic leg + lattice struts render (supply your CAD export)</div>
-            </div>
-            <div class="border border-dashed border-slate-700 rounded-lg p-3 bg-slate-950/60 text-center space-y-1">
-              <div class="font-mono-tech text-amber-300 font-semibold">[CAD Placeholder]</div>
-              <div class="font-mono-tech text-slate-300">assets/cad/assembly.png</div>
-              <div class="text-slate-500">Full 4-leg octagonal assembly isometric render (supply your CAD export)</div>
-            </div>
-            <div class="border border-dashed border-slate-700 rounded-lg p-3 bg-slate-950/60 text-center space-y-1">
-              <div class="font-mono-tech text-amber-300 font-semibold">[CAD Placeholder]</div>
-              <div class="font-mono-tech text-slate-300">assets/cad/drawing.pdf</div>
-              <div class="text-slate-500">Dimensioned orthographic engineering drawing (supply PDF)</div>
-            </div>
           </div>
         </div>
       </details>

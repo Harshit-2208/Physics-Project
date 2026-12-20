@@ -1,0 +1,376 @@
+{
+  "baseline": [
+    {
+      "zeta": 0.15,
+      "expG": 10.52,
+      "simG": 10.52,
+      "gDiffPct": 0.01,
+      "expS": 33.7,
+      "simS": 33.7,
+      "sDiffPct": 0.01,
+      "expBounce": true,
+      "simBounce": true,
+      "anaG": 11.59,
+      "anaErrGPct": -9.24,
+      "anaS": 33.29,
+      "anaErrSPct": 1.25,
+      "energyClosurePct": 0.001,
+      "settled": true,
+      "simTotalTime": 1.891
+    },
+    {
+      "zeta": 0.7,
+      "expG": 17.96,
+      "simG": 17.99,
+      "gDiffPct": 0.17,
+      "expS": 18.9,
+      "simS": 19.04,
+      "sDiffPct": 0.76,
+      "expBounce": false,
+      "simBounce": false,
+      "anaG": 17.94,
+      "anaErrGPct": 0.29,
+      "anaS": 18.72,
+      "anaErrSPct": 1.74,
+      "energyClosurePct": 0.0034,
+      "settled": true,
+      "simTotalTime": 0.627
+    },
+    {
+      "zeta": 0.8,
+      "expG": 20.52,
+      "simG": 20.55,
+      "gDiffPct": 0.15,
+      "expS": 17.5,
+      "simS": 17.58,
+      "sDiffPct": 0.46,
+      "expBounce": false,
+      "simBounce": false,
+      "anaG": 20.5,
+      "anaErrGPct": 0.25,
+      "anaS": 17.28,
+      "anaErrSPct": 1.74,
+      "energyClosurePct": 0.0045,
+      "settled": true,
+      "simTotalTime": 0.627
+    },
+    {
+      "zeta": 1.4,
+      "expG": 35.89,
+      "simG": 35.92,
+      "gDiffPct": 0.08,
+      "expS": 11.8,
+      "simS": 11.92,
+      "sDiffPct": 0.98,
+      "expBounce": false,
+      "simBounce": false,
+      "anaG": 35.88,
+      "anaErrGPct": 0.12,
+      "anaS": 11.72,
+      "anaErrSPct": 1.71,
+      "energyClosurePct": 0.0135,
+      "settled": true,
+      "simTotalTime": 0.644
+    }
+  ],
+  "repeat3x": [
+    {
+      "run": 1,
+      "fallTime": 0.247,
+      "settled": true,
+      "gMax": 17.99,
+      "yMax_mm": 19.04
+    },
+    {
+      "run": 2,
+      "fallTime": 0.247,
+      "settled": true,
+      "gMax": 17.99,
+      "yMax_mm": 19.04
+    },
+    {
+      "run": 3,
+      "fallTime": 0.247,
+      "settled": true,
+      "gMax": 17.99,
+      "yMax_mm": 19.04
+    }
+  ],
+  "strokeErrorGrowth": [
+    {
+      "H": 0.055,
+      "simStroke_mm": 15.8,
+      "simG": 5.26,
+      "anaG": 5.45,
+      "errGPct": -3.53
+    },
+    {
+      "H": 0.1,
+      "simStroke_mm": 20.4,
+      "simG": 6.7,
+      "anaG": 7.05,
+      "errGPct": -4.86
+    },
+    {
+      "H": 0.3,
+      "simStroke_mm": 33.7,
+      "simG": 10.52,
+      "anaG": 11.59,
+      "errGPct": -9.24
+    }
+  ],
+  "energyClosureScenarios": [
+    {
+      "name": "Level z=0.15",
+      "energyClosurePct": 0.001,
+      "passUnder2": true
+    },
+    {
+      "name": "Level z=0.70",
+      "energyClosurePct": 0.0034,
+      "passUnder2": true
+    },
+    {
+      "name": "Level z=0.80",
+      "energyClosurePct": 0.0045,
+      "passUnder2": true
+    },
+    {
+      "name": "Level z=1.40",
+      "energyClosurePct": 0.0135,
+      "passUnder2": true
+    },
+    {
+      "name": "Slope 15 deg",
+      "energyClosurePct": 0.0119,
+      "passUnder2": true
+    },
+    {
+      "name": "Drift vx=1.0 m/s",
+      "energyClosurePct": 0.0094,
+      "passUnder2": true
+    }
+  ],
+  "controlsEffect": [
+    {
+      "name": "mass (m=3.0)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 12.71,
+      "refS": 19.04,
+      "curS": 27.9
+    },
+    {
+      "name": "height (H=0.60)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 25.4,
+      "refS": 19.04,
+      "curS": 26.52
+    },
+    {
+      "name": "stiffness (k_leg=2500)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 23.25,
+      "refS": 19.04,
+      "curS": 14.49
+    },
+    {
+      "name": "damping (zeta=1.20)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 30.8,
+      "refS": 19.04,
+      "curS": 13.37
+    },
+    {
+      "name": "leg angle (thetaDeg=45)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 15.51,
+      "refS": 19.04,
+      "curS": 19.57
+    },
+    {
+      "name": "slope (slopeDeg=15)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 12.34,
+      "refS": 19.04,
+      "curS": 19.89
+    },
+    {
+      "name": "tilt (tiltDeg=10)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 13.42,
+      "refS": 19.04,
+      "curS": 21.49
+    },
+    {
+      "name": "drift (vx0=1.0)",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 21.33,
+      "refS": 19.04,
+      "curS": 25.25
+    },
+    {
+      "name": "friction level drop (mu=0.10)",
+      "changed": false,
+      "refG": 17.99,
+      "curG": 17.99,
+      "refS": 19.04,
+      "curS": 19.04
+    },
+    {
+      "name": "friction 15 deg slope (mu=0.10 vs 0.75)",
+      "changed": true,
+      "refG": 12.34,
+      "curG": 12.87,
+      "refS": 19.89,
+      "curS": 18.82
+    },
+    {
+      "name": "gravity Moon",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 7.29,
+      "refS": 19.04,
+      "curS": 7.35
+    },
+    {
+      "name": "gravity Mars",
+      "changed": true,
+      "refG": 17.99,
+      "curG": 11.05,
+      "refS": 19.04,
+      "curS": 11.32
+    }
+  ],
+  "failures": {
+    "bottomOut": {
+      "yMax_mm": 56.8,
+      "strokeFail": true
+    },
+    "gLimit": {
+      "gMax": 35.92,
+      "gFail": true
+    },
+    "tipOver": {
+      "maxRelTiltDeg": 988.6,
+      "tippedOver": true
+    }
+  },
+  "extremes": [
+    {
+      "name": "m min (0.5)",
+      "hasNaN": false,
+      "dtMs": 18,
+      "frames": 213
+    },
+    {
+      "name": "m max (5.0)",
+      "hasNaN": false,
+      "dtMs": 27,
+      "frames": 263
+    },
+    {
+      "name": "H min (0.05)",
+      "hasNaN": false,
+      "dtMs": 3,
+      "frames": 164
+    },
+    {
+      "name": "H max (1.00)",
+      "hasNaN": false,
+      "dtMs": 4,
+      "frames": 326
+    },
+    {
+      "name": "k_leg min (200)",
+      "hasNaN": false,
+      "dtMs": 5,
+      "frames": 302
+    },
+    {
+      "name": "k_leg max (4000)",
+      "hasNaN": false,
+      "dtMs": 3,
+      "frames": 213
+    },
+    {
+      "name": "theta min (15)",
+      "hasNaN": false,
+      "dtMs": 2,
+      "frames": 213
+    },
+    {
+      "name": "theta max (55)",
+      "hasNaN": false,
+      "dtMs": 4,
+      "frames": 246
+    },
+    {
+      "name": "zeta min (0.05)",
+      "hasNaN": false,
+      "dtMs": 23,
+      "frames": 1671
+    },
+    {
+      "name": "zeta max (1.50)",
+      "hasNaN": false,
+      "dtMs": 3,
+      "frames": 221
+    },
+    {
+      "name": "slope max (35)",
+      "hasNaN": false,
+      "dtMs": 26,
+      "frames": 1671
+    },
+    {
+      "name": "tilt min (-25)",
+      "hasNaN": false,
+      "dtMs": 3,
+      "frames": 265
+    },
+    {
+      "name": "tilt max (+25)",
+      "hasNaN": false,
+      "dtMs": 3,
+      "frames": 265
+    },
+    {
+      "name": "vx max (2.50)",
+      "hasNaN": false,
+      "dtMs": 3,
+      "frames": 249
+    },
+    {
+      "name": "mu min (0.10)",
+      "hasNaN": false,
+      "dtMs": 2,
+      "frames": 213
+    },
+    {
+      "name": "mu max (1.20)",
+      "hasNaN": false,
+      "dtMs": 2,
+      "frames": 213
+    },
+    {
+      "name": "ALL MAX combined",
+      "hasNaN": false,
+      "dtMs": 5,
+      "frames": 558
+    },
+    {
+      "name": "ALL MIN combined",
+      "hasNaN": false,
+      "dtMs": 19,
+      "frames": 1287
+    }
+  ]
+}

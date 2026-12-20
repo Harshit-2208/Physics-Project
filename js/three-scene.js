@@ -342,37 +342,33 @@
   function buildEnvironment() {
     envTextures = {
       earthSky: createSkyGradientTexture('#081020', '#13223b', '#274060'),
-      marsSky:  createSkyGradientTexture('#160906', '#3c180c', '#7c341a'),
       earthGround: createGroundSurfaceTexture('#1e293b', 'rgba(148,163,184,0.14)', 'rgba(15,23,42,0.22)'),
       moonGround:  createGroundSurfaceTexture('#4b5563', 'rgba(229,231,235,0.16)', 'rgba(17,24,39,0.28)'),
-      marsGround:  createGroundSurfaceTexture('#7c3621', 'rgba(251,146,60,0.18)', 'rgba(67,20,7,0.28)'),
-      earthSoil:   createGroundSurfaceTexture('#5c4f42', 'rgba(168,148,128,0.26)', 'rgba(38,30,22,0.34)'),
-      moonSoil:    createGroundSurfaceTexture('#7a828c', 'rgba(226,232,240,0.28)', 'rgba(45,51,59,0.34)'),
-      marsSoil:    createGroundSurfaceTexture('#9e4829', 'rgba(244,142,96,0.28)', 'rgba(82,28,12,0.36)')
+      marsGround:  createGroundSurfaceTexture('#7c3621', 'rgba(251,146,60,0.18)', 'rgba(67,20,7,0.28)')
     };
 
-    // Horizon gradient sky dome (Earth & Mars)
-    const skyGeo = new THREE.SphereGeometry(65, 24, 16);
+    // Horizon gradient sky dome (Earth)
+    const skyGeo = new THREE.SphereGeometry(155, 24, 16);
     const skyMat = new THREE.MeshBasicMaterial({ map: envTextures.earthSky, side: THREE.BackSide, fog: false });
     skyDome = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyDome);
 
-    // Starfield sky (Moon mode)
-    const starCount = 360;
+    // Starfield sky (Moon & Mars black space)
+    const starCount = 460;
     const starPos = new Float32Array(starCount * 3);
     let sSeed = 42;
     const srnd = () => { sSeed = (sSeed * 16807) % 2147483647; return (sSeed - 1) / 2147483646; };
     for (let i = 0; i < starCount; i++) {
       const u = srnd() * Math.PI * 2;
       const v = Math.acos(2 * srnd() - 1);
-      const r = 52 + srnd() * 8;
+      const r = 122 + srnd() * 22;
       starPos[i * 3]     = r * Math.sin(v) * Math.cos(u);
-      starPos[i * 3 + 1] = Math.abs(r * Math.cos(v)) + 2.0; // upper hemisphere
+      starPos[i * 3 + 1] = Math.abs(r * Math.cos(v)) + 3.0; // upper hemisphere
       starPos[i * 3 + 2] = r * Math.sin(v) * Math.sin(u);
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.28, transparent: true, opacity: 0.85, fog: false });
+    const starMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.42, transparent: true, opacity: 0.88, fog: false });
     starField = new THREE.Points(starGeo, starMat);
     starField.visible = false;
     scene.add(starField);
@@ -380,7 +376,8 @@
     terrainGroup = new THREE.Group();
     scene.add(terrainGroup);
 
-    const groundGeo = new THREE.CylinderGeometry(40, 40, 0.24, 96);
+    // Wide landing zone disc (radius = 120 units = 12.0 m at 1:10 scale) for high-drift & steep-slope runs
+    const groundGeo = new THREE.CylinderGeometry(120, 120, 0.24, 96);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: envTextures.earthGround,
@@ -392,32 +389,32 @@
     groundMesh.receiveShadow = true;
     terrainGroup.add(groundMesh);
 
-    // 100 mm grid (1.0 unit spacing across 28x28 units)
-    gridHelper = new THREE.GridHelper(28, 28, 0x38bdf8, 0x1e293b);
+    // 100 mm grid (1.0 unit spacing across 80x80 units = 8.0 m x 8.0 m landing zone)
+    gridHelper = new THREE.GridHelper(80, 80, 0x38bdf8, 0x1e293b);
     gridHelper.position.y = 0.006;
     gridHelper.material.opacity = 0.28;
     gridHelper.material.transparent = true;
     terrainGroup.add(gridHelper);
 
-    // Subtle 100 mm scale bar markers along the front of the pad (z = 3.1)
+    // Subtle 100 mm scale bar markers along the front of the pad (z = 4.6)
     scaleMarkersGroup = new THREE.Group();
     const tickMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 });
     const barMesh = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.008, 0.03), tickMat);
-    barMesh.position.set(0.0, 0.012, 3.2);
+    barMesh.position.set(0.0, 0.012, 4.6);
     scaleMarkersGroup.add(barMesh);
     for (let mIdx = 0; mIdx <= 3; mIdx++) {
       const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.01, 0.16), tickMat);
-      tick.position.set(-1.5 + mIdx * 1.0, 0.013, 3.2);
+      tick.position.set(-1.5 + mIdx * 1.0, 0.013, 4.6);
       scaleMarkersGroup.add(tick);
     }
     const scaleLblTex = createTextSpriteTexture('100 mm / grid', '#94a3b8');
     const scaleLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: scaleLblTex, transparent: true, opacity: 0.72, depthWrite: false }));
     scaleLbl.scale.set(1.35, 0.34, 1);
-    scaleLbl.position.set(0.0, 0.24, 3.45);
+    scaleLbl.position.set(0.0, 0.24, 4.85);
     scaleMarkersGroup.add(scaleLbl);
     terrainGroup.add(scaleMarkersGroup);
 
-    const ringGeo = new THREE.RingGeometry(2.6, 2.68, 64);
+    const ringGeo = new THREE.RingGeometry(4.2, 4.32, 64);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       side: THREE.DoubleSide,
@@ -835,8 +832,8 @@
     scene.background = new THREE.Color(0x0b1528);
     scene.fog = new THREE.FogExp2(0x16243a, 0.022);
 
-    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 140);
-    camera.position.set(5.4, 4.1, 5.8);
+    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 320);
+    camera.position.set(6.6, 4.7, 7.0);
 
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     renderer.setSize(w, h);
@@ -883,10 +880,10 @@
       controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.06;
-      controls.target.set(0, 1.4, 0);
+      controls.target.set(0, 1.9, 0);
       controls.maxPolarAngle = Math.PI / 2 + 0.35;
       controls.minDistance = 2.0;
-      controls.maxDistance = 18.0;
+      controls.maxDistance = 36.0;
       controls.addEventListener('change', () => { needsRender = true; });
     }
 
@@ -894,13 +891,13 @@
     scene.add(ambientLight);
 
     dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
-    dirLight.position.set(7, 13, 8);
+    dirLight.position.set(9, 16, 10);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
     dirLight.shadow.camera.near = 1;
-    dirLight.shadow.camera.far = 36;
-    const d = 9;
+    dirLight.shadow.camera.far = 56;
+    const d = 18;
     dirLight.shadow.camera.left = -d;
     dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d;
@@ -987,9 +984,6 @@
     const yFoot0LocalU = 0.30 - P.L0 * cosT - 0.09;
     const dtImpact = frame.t - simFallTime;
     const vImpScale = Math.min(1.6, Math.max(0.4, Math.sqrt(2 * params.g * params.H) / 2.4));
-    const padLocalX = [0, 0, 0, 0];
-    const padLocalZ = [0, 0, 0, 0];
-    const padSinkU = [0, 0, 0, 0];
 
     for (let i = 0; i < 4; i++) {
       const leg = legs[i];
@@ -1216,11 +1210,6 @@
       controls.target.y += (Math.max(0.8, cy) - controls.target.y) * 0.10;
     }
 
-    // A9: Explain-mode part highlight emphasis
-    if (highlightMode === 'springs') {
-      for (let i = 0; i < legs.length; i++) legs[i].springMat.emissiveIntensity = Math.max(0.95, legs[i].springMat.emissiveIntensity);
-    }
-
     needsRender = true;
   }
 
@@ -1293,11 +1282,11 @@
       dustHex = 0xcbd5e1;
       rippleHex = 0xe2e8f0;
     } else if (env === 'mars') {
-      scene.background.setHex(0x2a120a);
-      scene.fog.color.setHex(0x4a2011);
-      scene.fog.density = 0.026;
-      if (skyDome) { skyDome.visible = true; skyDome.material.map = envTextures.marsSky; skyDome.material.needsUpdate = true; }
-      if (starField) starField.visible = false;
+      scene.background.setHex(0x02040a);
+      scene.fog.color.setHex(0x02040a);
+      scene.fog.density = 0.012;
+      if (skyDome) skyDome.visible = false;
+      if (starField) starField.visible = true;
       groundMesh.material.map = envTextures.marsGround;
       groundMesh.material.color.setHex(0xfdba74);
       groundMesh.material.needsUpdate = true;
@@ -1314,6 +1303,7 @@
       const puffs = dustPuffGroups[i].userData.puffs;
       for (let p = 0; p < puffs.length; p++) puffs[p].mesh.material.color.setHex(dustHex);
     }
+    needsRender = true;
   }
 
   function drawAxisTriad() {
@@ -1370,8 +1360,8 @@
     if (!controls || !camera) return;
     let toPos, toTgt;
     if (preset === 'iso') {
-      toPos = new THREE.Vector3(5.4, 4.1, 5.8);
-      toTgt = new THREE.Vector3(0, 1.4, 0);
+      toPos = new THREE.Vector3(6.6, 4.7, 7.0);
+      toTgt = new THREE.Vector3(0, 1.9, 0);
     } else if (preset === 'side') {
       toPos = new THREE.Vector3(0.0, 1.8, 8.2);
       toTgt = new THREE.Vector3(0, 1.3, 0);

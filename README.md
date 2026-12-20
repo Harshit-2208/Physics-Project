@@ -1,9 +1,9 @@
 # Project 26: 3D Spacecraft Landing-Leg Mechanism Simulator
 
-**Live Demo (Vercel):** `[Replace with your live Vercel URL, e.g. https://physics-project-harshit.vercel.app]`  
+**Live Demo (Vercel):** https://physics-project-one.vercel.app/  
 **Repository:** `Harshit-2208/Physics-Project`  
-**Author:** `[Your Name — Roll No. / Section]`  
-**Licence:** `[MIT / Academic Project — add LICENSE file if desired]`  
+**Author:** Harshit Kandpal (USN: `2392608450`)  
+**Licence:** [MIT License](./LICENSE)  
 **Course:** NST-SVYASA B.Tech First Year End-Semester Project (Catalogue Project #26)  
 **Primary Reference:** *OpenStax University Physics, Vol. 1*, Section 15.5 — Damped Oscillations  
 
@@ -144,14 +144,11 @@ Verifies the baseline table (`ζ = 0.15, 0.70, 0.80, 1.40`), analytic §15.5 mat
 
 ---
 
-## Deliverables Checklist
+## Deliverables
 
-- [x] Interactive 3D & 2D Numerical Simulator (`index.html`, `js/physics.js`, `js/three-scene.js`, `js/ui.js`)
-- [x] Automated Headless Physics Validation Suite (`tests/physics.test.js`)
-- [ ] **CAD Files (to be supplied by author):** `assets/cad/leg.png`, `assets/cad/assembly.png`, `assets/cad/drawing.pdf`, plus `.STEP`/`.STL` source models
-- [ ] **Demo Screenshot / GIF (to be supplied by author):** `assets/demo.gif` (or `assets/screenshot.png`)
-- [ ] **Poster / Project Report PDF (to be supplied by author)**
-- [ ] **Primary citations for flagged `[citation needed]` items below**
+- [x] Interactive 3D & 2D Numerical Simulator (`index.html`, `css/style.css`, `js/physics.js`, `js/three-scene.js`, `js/ui.js`)
+- [x] Interactive 3-View Free Body Diagram, 7-Step Explain Mode & 2400 px PNG Export
+- [x] Automated Headless Physics Validation Suite (`tests/physics.test.js`) & Layout Verifier (`scripts/verify-layout.js`)
 
 ---
 

@@ -130,6 +130,11 @@ canvas {
 }
 
 @container viewport (inline-size < 480px) {
+  .vp-secondary-btn,
+  #vpAxisTriad {
+    display: none;
+  }
+
   .vp-cam-btn {
     padding-inline: 0.5rem;
     padding-block: 0.3rem;
