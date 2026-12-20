@@ -3,25 +3,986 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Spacecraft Landing-Leg Simulator — Redirecting…</title>
-  <meta http-equiv="refresh" content="0; url=./vector.html" />
-  <style>
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      display: grid;
-      place-items: center;
-      background: #070b14;
-      color: #e2e8f0;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-    a { color: #38bdf8; }
-  </style>
-  <script>
-    window.location.replace('./vector.html' + window.location.search + window.location.hash);
-  </script>
+  <title>3D Spacecraft Landing-Leg Simulator — OpenStax §15.5</title>
+  <!-- Pinned Tailwind Play CDN (v3.4.17) -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono (system fallbacks in css/style.css) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Pinned Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="./css/style.css" />
 </head>
-<body>
-  <p>Loading simulator… <a href="./vector.html">Open vector.html</a></p>
+<body class="h-dvh overflow-hidden flex flex-col">
+
+  <!-- Top Mission Control Header -->
+  <header class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 sm:px-4 py-2 z-30 backdrop-blur-md">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-bold text-sm" aria-hidden="true">
+          26
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-100 tracking-tight leading-tight">
+            Spacecraft Landing-Leg 3D Touchdown Simulator
+          </h1>
+          <p class="text-[11px] text-slate-400 leading-snug hidden sm:block">
+            OpenStax University Physics &sect;15.5 (Damped Oscillations) &bull; 1:10 Scale Spring-Damper Study
+          </p>
+        </div>
+      </div>
+
+      <!-- Playback, Explain, Reset, Export, Share & Docs Toolbar -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnExplainMode" type="button" title="Guided 7-step physics walkthrough linked to 3D highlights and FBD" class="px-2.5 py-1 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/50 text-xs font-semibold text-white transition inline-flex items-center gap-1">
+          <span aria-hidden="true">&#128218;</span> Explain
+        </button>
+
+        <div id="speedControlsGroup" class="flex bg-slate-800/90 p-0.5 rounded-lg border border-slate-700 text-xs font-medium" role="group" aria-label="Playback speed">
+          <button id="spd-1" type="button" data-speed="1.0" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">1.0x</button>
+          <button id="spd-025" type="button" data-speed="0.25" class="px-2 py-1 rounded-md transition bg-sky-600 text-white shadow">0.25x</button>
+          <button id="spd-01" type="button" data-speed="0.1" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">0.1x</button>
+        </div>
+
+        <button id="btnDrop" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white shadow-lg shadow-sky-900/40 transition inline-flex items-center gap-1">
+          <span aria-hidden="true">&#9654;</span> <span id="btnDropLabel">Drop</span>
+        </button>
+
+        <button id="btnResetDefaults" type="button" title="Restore all sliders, camera, and speed to the default Earth baseline" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          &#8634; Reset
+        </button>
+
+        <button id="btnExportCsv" type="button" title="Download full time-series telemetry as CSV" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition inline-flex items-center gap-1">
+          <span aria-hidden="true">&#8681;</span> CSV
+        </button>
+
+        <button id="btnShareUrl" type="button" title="Copy a shareable link encoding your current slider settings" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition inline-flex items-center gap-1">
+          &#128279; Share
+        </button>
+
+        <button id="btnOpenDocs" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition inline-flex items-center gap-1">
+          <span aria-hidden="true">&#128196;</span> Docs
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main App Shell (F1–F3: Fixed 3D Viewport + ONE .scroll-region Panel) -->
+  <main id="appShell" class="app-shell">
+
+    <!-- LEFT / TOP: Fixed 3D Touchdown Viewport + Scrubber + Criteria Strip -->
+    <section id="viewportPane" aria-label="3D Touchdown Viewport" class="viewport-pane min-w-0">
+      <div class="viewport-shell relative flex-1 min-h-0 bg-slate-950 border border-slate-800 rounded-xl overflow-hidden shadow-2xl">
+        <div id="viewport3d" class="w-full h-full"></div>
+
+        <!-- Top Overlay Bar (D1–D9 controls) -->
+        <div class="absolute top-2 inset-x-2 z-10 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+          <div class="vp-hide-poster flex flex-wrap gap-1 pointer-events-auto" role="group" aria-label="Camera views and viewport tools">
+            <button type="button" data-camera="iso" title="Isometric camera (Shortcut: 1)" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 backdrop-blur-sm transition">
+              1: Iso
+            </button>
+            <button type="button" data-camera="side" title="Side camera (Shortcut: 2)" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 backdrop-blur-sm transition">
+              2: Side
+            </button>
+            <button type="button" data-camera="leg" title="Leg close-up camera (Shortcut: 3)" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-200 backdrop-blur-sm transition">
+              3: Leg
+            </button>
+            <button id="btnCamFollow" type="button" title="Toggle Follow CoM camera (Shortcut: F)" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-300 backdrop-blur-sm transition">
+              Follow
+            </button>
+            <button id="btnToggleVectors" type="button" title="Toggle 3D F_n / F_t force arrows" class="vp-cam-btn px-2 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-800 border border-sky-500/60 text-[11px] font-medium text-sky-200 backdrop-blur-sm transition">
+              Vectors
+            </button>
+            <button id="btnPosterView" type="button" title="Fixed poster framing with labels on and HUD hidden" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-200 backdrop-blur-sm transition">
+              Poster View
+            </button>
+            <button id="btnVpPng" type="button" title="Save 3D viewport screenshot as PNG" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-emerald-300 backdrop-blur-sm transition">
+              &#8681; PNG
+            </button>
+            <button id="btnVpWebm" type="button" title="Record a short WebM video clip of the 3D landing" class="vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-purple-300 backdrop-blur-sm transition">
+              &#9679; WebM
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button id="btnExitPosterView" type="button" hidden class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white shadow">
+              Exit Poster View
+            </button>
+            <div id="statusBadge" role="status" aria-live="polite" class="vp-badge vp-hide-poster px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide border backdrop-blur-md">
+              &check; SAFE SMOOTH LANDING
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Event Tag Pill (D4: TOUCHDOWN, PEAK G, REBOUND, SETTLED) -->
+        <div id="vpEventTag" class="vp-hide-poster pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-slate-950/85 border border-sky-400/50 text-[11px] font-mono-tech font-bold text-sky-200 tracking-wide shadow-lg backdrop-blur-sm transition-opacity duration-200 opacity-0">
+          TOUCHDOWN
+        </div>
+
+        <!-- Bottom Overlay Bar -->
+        <div class="vp-hide-poster absolute bottom-2 inset-x-2 z-10 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+          <div class="vp-hud pointer-events-auto bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs font-mono-tech backdrop-blur-sm flex flex-wrap gap-x-3.5 gap-y-1">
+            <div><span class="text-slate-400">t:</span> <span id="hud-t" class="text-sky-300 font-semibold">0.000 s</span></div>
+            <div><span class="text-slate-400">s:</span> <span id="hud-y" class="text-emerald-300 font-semibold">0.0 mm</span></div>
+            <div title="Total ground-reaction load factor: |F_ground| / (m * 9.81)"><span class="text-slate-400">LF:</span> <span id="hud-g" class="text-amber-300 font-semibold">0.00 G</span></div>
+            <div><span class="text-slate-400">&phi;:</span> <span id="hud-pitch" class="text-purple-300 font-semibold">0.0&deg;</span></div>
+          </div>
+
+          <div class="flex items-end gap-2">
+            <div id="vpOrbitHint" class="hidden sm:block text-[10px] text-slate-300/90 bg-slate-900/75 px-2.5 py-1 rounded-md border border-slate-700/70 backdrop-blur-sm transition-opacity duration-500">
+              Drag: Orbit &bull; Scroll: Zoom &bull; 1/2/3: Cam &bull; F: Follow &bull; Space: Play &bull; Dbl-Click: Reset
+            </div>
+            <canvas id="vpAxisTriad" width="64" height="64" title="3D Axes — +X (red): downhill slope α &amp; drift v_x | +Y (green): up | +Z (blue): pitch axis φ₀" aria-label="3D X Y Z orientation axes" class="w-[64px] h-[64px] shrink-0 rounded-full pointer-events-auto"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Timeline Scrubber -->
+      <div id="dropScrubberBar" class="shrink-0 bg-slate-900/85 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnScrubPlay" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            Pause
+          </button>
+          <button id="btnScrubReset" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition">
+            &#8634; Replay
+          </button>
+        </div>
+
+        <div class="flex-1 min-w-[140px] flex items-center gap-2">
+          <label for="sl-scrub" class="visually-hidden">Simulation playback timeline</label>
+          <input id="sl-scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Simulation playback time" class="flex-1">
+          <span id="val-scrub" class="font-mono-tech text-[11px] text-slate-300 shrink-0 tabular-nums">0.000 / 0.000 s</span>
+        </div>
+      </div>
+
+      <!-- 5-Check Landing & Informational Splay Criteria Strip -->
+      <div id="criteriaStrip" class="shrink-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 text-[11px] font-mono-tech" aria-label="Landing safety criteria">
+        <div id="crit-stroke" class="px-2 py-1 rounded-lg border bg-slate-900/80 border-slate-800 flex items-center justify-between gap-1">
+          <span class="text-slate-400">Stroke</span><span class="font-semibold">--</span>
+        </div>
+        <div id="crit-gload" class="px-2 py-1 rounded-lg border bg-slate-900/80 border-slate-800 flex items-center justify-between gap-1">
+          <span class="text-slate-400">Load Factor</span><span class="font-semibold">--</span>
+        </div>
+        <div id="crit-bounce" class="px-2 py-1 rounded-lg border bg-slate-900/80 border-slate-800 flex items-center justify-between gap-1">
+          <span class="text-slate-400">Bounce</span><span class="font-semibold">--</span>
+        </div>
+        <div id="crit-tip" class="px-2 py-1 rounded-lg border bg-slate-900/80 border-slate-800 flex items-center justify-between gap-1">
+          <span class="text-slate-400">Stability</span><span class="font-semibold">--</span>
+        </div>
+        <div id="crit-splay" class="col-span-2 sm:col-span-1 px-2 py-1 rounded-lg border bg-slate-900/80 border-slate-800 flex items-center justify-between gap-1 cursor-help">
+          <span class="text-slate-400">Splay &mu;</span><span class="font-semibold">--</span>
+        </div>
+      </div>
+
+      <div id="simErrorBanner" hidden role="alert" class="shrink-0 bg-rose-950/60 border border-rose-500/60 rounded-xl px-3 py-1.5 text-xs text-rose-200 font-medium"></div>
+    </section>
+
+    <!-- RIGHT / BOTTOM: ONE Scroll Container (.scroll-region) for Controls, FBD, Plots & Analysis -->
+    <aside id="scrollRegion" aria-label="Controls, Free Body Diagram, and Analysis" class="scroll-region min-w-0">
+
+      <!-- A9: Guided 7-Step "Explain" Mode Panel (toggleable from header) -->
+      <section id="explainPanel" hidden aria-label="Guided Physics Explanation" class="bg-indigo-950/40 border border-indigo-500/50 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span id="explainStepBadge" class="text-[10px] font-mono-tech uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/25 border border-indigo-400/40 text-indigo-200">Step 1 / 7</span>
+            <h2 id="explainStepTitle" class="text-sm font-bold text-slate-100 mt-1">1. Free Fall (Pre-Touchdown)</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnExplainPrev" type="button" title="Previous step (Left Arrow)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">&larr; Prev</button>
+            <button id="btnExplainNext" type="button" title="Next step (Right Arrow)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">Next &rarr;</button>
+            <button id="btnExplainClose" type="button" title="Close Explain Mode" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-400 hover:text-white">&times;</button>
+          </div>
+        </div>
+        <p id="explainStepText" class="text-xs text-slate-200 leading-relaxed"></p>
+        <div id="explainStepMath" class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-2 font-mono-tech text-[11px] text-sky-300 leading-snug"></div>
+        <div class="flex items-center justify-between text-[10px] text-slate-400">
+          <span id="explainStepHighlight">3D highlight: --</span>
+          <span>Tip: use &larr; / &rarr; arrow keys to step</span>
+        </div>
+      </section>
+
+      <!-- Start Here Quick-Orientation Panel (F9) -->
+      <details id="secStartHere" class="panel-disclosure">
+        <summary>Start Here — Default Scenario, What to Watch &amp; Pass/Fail Guide</summary>
+        <div class="px-3.5 pb-3.5 pt-1 grid grid-cols-1 gap-2 text-xs text-slate-300">
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2.5 space-y-0.5">
+            <div class="font-bold text-sky-300">1. Default Baseline</div>
+            <p class="text-[11px] text-slate-400">
+              A <strong>1.50 kg</strong> 1:10-scale 4-leg lander drops from <strong>H = 0.30 m</strong> in Earth gravity (9.81 m/s&sup2;) with <code>k_leg = 1500 N/m</code>, leg angle <code>&theta; = 35&deg;</code>, and damping <code>&zeta; = 0.70</code>.
+            </p>
+          </div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2.5 space-y-0.5">
+            <div class="font-bold text-emerald-300">2. What to Watch</div>
+            <p class="text-[11px] text-slate-400">
+              Click <strong>Explain</strong> in the top bar for a 7-step guided tour, or use the <strong>Q&amp;A Comparison Presets</strong> (Underdamped <code>&zeta;=0.15</code> vs Fast-Settle <code>0.80</code> vs Overdamped <code>1.40</code>) and watch the 3D legs, live <strong>FBD</strong> arrows, and energy flow <code>E_g &rarr; E_k &rarr; E_s + E_d</code>.
+            </p>
+          </div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2.5 space-y-0.5">
+            <div class="font-bold text-amber-300">3. Pass / Fail Criteria</div>
+            <p class="text-[11px] text-slate-400">
+              <strong>Stroke &le; 50 mm</strong> (stiff end stop), <strong>Load Factor &le; G_max</strong> (total ground reaction / m&middot;9.81), <strong>No Bounce</strong> (all legs within 1.5 mm of ground), <strong>Upright</strong> (no tip-over), plus informational <strong>Splay &mu;</strong> margin.
+            </p>
+          </div>
+        </div>
+      </details>
+
+      <!-- Core Design Parameters -->
+      <details id="secCoreParams" class="panel-disclosure" open>
+        <summary>Mission &amp; Leg Parameters</summary>
+        <div class="px-3.5 pb-3.5 pt-1 flex flex-col gap-3.5">
+
+          <!-- Gravity Environment -->
+          <fieldset class="space-y-1.5">
+            <legend class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Gravity Environment</legend>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="env-earth" type="button" data-env="earth" class="p-2 rounded-lg border text-xs font-semibold transition bg-sky-600/20 border-sky-400 text-sky-300">
+                Earth<span class="block text-[10px] font-mono-tech opacity-80">9.81 m/s&sup2;</span>
+              </button>
+              <button id="env-moon" type="button" data-env="moon" class="p-2 rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition">
+                Moon<span class="block text-[10px] font-mono-tech opacity-80">1.62 m/s&sup2;</span>
+              </button>
+              <button id="env-mars" type="button" data-env="mars" class="p-2 rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition">
+                Mars<span class="block text-[10px] font-mono-tech opacity-80">3.71 m/s&sup2;</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <!-- Unified Damping & Mission Presets -->
+          <fieldset class="space-y-1.5">
+            <legend class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">Damping &amp; Mission Presets</legend>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-demo="earth-under" class="px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-semibold transition text-left">
+                Earth Underdamped<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=0.15</span>
+              </button>
+              <button type="button" data-demo="earth-fast" class="px-2 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold transition text-left">
+                Earth Fast-Settle<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=0.80</span>
+              </button>
+              <button type="button" data-demo="earth-over" class="px-2 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 text-[11px] font-semibold transition text-left">
+                Earth Overdamped<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=1.40</span>
+              </button>
+              <button type="button" data-demo="mars-fast" class="px-2 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[11px] font-semibold transition text-left">
+                Mars Fast-Settle<span class="block font-mono-tech text-[10px] opacity-80">3.71 m/s&sup2; &bull; &zeta;=0.80</span>
+              </button>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-snug">
+              Sets level drop (m=1.5 kg, H=0.30 m, k=1500 N/m, &theta;=35&deg;) for apples-to-apples comparisons.
+            </p>
+          </fieldset>
+
+          <!-- Sliders with units & tooltips -->
+          <div class="space-y-2.5 border-t border-slate-800 pt-3">
+            <div>
+              <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+                <label for="sl-m" class="text-slate-300 font-medium" title="Total rigid-body mass of the 1:10 lander [kg]">Lander Mass (<span class="font-mono-tech sym-tip">m</span>, kg)</label>
+                <span id="val-m" class="font-mono-tech text-sky-400 font-semibold shrink-0">1.50 kg</span>
+              </div>
+              <input id="sl-m" type="range" min="0.5" max="5.0" step="0.1" value="1.5">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+                <label for="sl-H" class="text-slate-300 font-medium" title="Initial vertical clearance of lowest footpad above ground [m]; level impact speed v0 = sqrt(2gH)">Drop Height (<span class="font-mono-tech sym-tip">H</span>, m)</label>
+                <span id="val-H" class="font-mono-tech text-sky-400 font-semibold shrink-0">0.30 m</span>
+              </div>
+              <input id="sl-H" type="range" min="0.05" max="1.00" step="0.05" value="0.30">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+                <label for="sl-k" class="text-slate-300 font-medium" title="Axial spring constant per primary leg strut [N/m]; effective vertical stiffness k_eff = 4*k_leg*cos^2(theta)">Leg Stiffness (<span class="font-mono-tech sym-tip">k_leg</span>, N/m)</label>
+                <span id="val-k" class="font-mono-tech text-sky-400 font-semibold shrink-0">1500 N/m</span>
+              </div>
+              <input id="sl-k" type="range" min="200" max="4000" step="50" value="1500">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+                <label for="sl-theta" class="text-slate-300 font-medium" title="Strut inclination angle measured from vertical [deg]; larger theta widens stance but lowers k_eff">Leg Angle (<span class="font-mono-tech sym-tip">&theta;</span>, deg from vert.)</label>
+                <span id="val-theta" class="font-mono-tech text-sky-400 font-semibold shrink-0">35&deg;</span>
+              </div>
+              <input id="sl-theta" type="range" min="15" max="55" step="1" value="35">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+                <label for="sl-zeta" class="text-slate-300 font-medium" title="Dimensionless damping ratio zeta = b_eff / b_crit (<1 underdamped, =1 critical, >1 overdamped)">Damping Ratio (<span class="font-mono-tech sym-tip">&zeta;</span>, -)</label>
+                <span id="val-zeta" class="font-mono-tech text-sky-400 font-semibold shrink-0">0.70</span>
+              </div>
+              <input id="sl-zeta" type="range" min="0.05" max="1.50" step="0.05" value="0.70">
+            </div>
+
+            <div class="border-t border-slate-800/80 pt-2.5">
+              <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+                <label for="sl-glim" class="text-amber-200 font-medium" title="Maximum allowable total ground-reaction load factor |F_ground|/(m*9.81) [Earth G]">Load Factor Limit (<span class="font-mono-tech sym-tip">G_max</span>, G)</label>
+                <span id="val-glim" class="font-mono-tech text-amber-400 font-semibold shrink-0">22.0 G</span>
+              </div>
+              <input id="sl-glim" type="range" min="3.0" max="40.0" step="0.5" value="22.0">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Slope, Tilt & Sideways Drift -->
+      <details id="secSlopeDynamics" class="panel-disclosure">
+        <summary>Slope, Tilt &amp; Sideways Drift</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-2.5">
+          <p class="text-[11px] text-slate-400">
+            Each leg computes independent normal contact, damping &amp; regularised Coulomb friction for tip-over studies.
+          </p>
+
+          <div>
+            <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+              <label for="sl-slope" class="text-slate-300 font-medium" title="Ground inclination angle sloping downhill toward +x [deg]">Terrain Slope (<span class="font-mono-tech sym-tip">&alpha;</span>, deg +x)</label>
+              <span id="val-slope" class="font-mono-tech text-purple-400 font-semibold shrink-0">0&deg;</span>
+            </div>
+            <input id="sl-slope" type="range" min="0" max="35" step="1" value="0">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+              <label for="sl-tilt" class="text-slate-300 font-medium" title="Initial body pitch angle at release, clockwise positive [deg]">Initial Pitch Tilt (<span class="font-mono-tech sym-tip">&phi;&#8320;</span>, CW +deg)</label>
+              <span id="val-tilt" class="font-mono-tech text-purple-400 font-semibold shrink-0">0&deg;</span>
+            </div>
+            <input id="sl-tilt" type="range" min="-25" max="25" step="1" value="0">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+              <label for="sl-vx" class="text-slate-300 font-medium" title="Initial horizontal velocity toward +x [m/s]">Sideways Drift (<span class="font-mono-tech sym-tip">v_x</span>, m/s)</label>
+              <span id="val-vx" class="font-mono-tech text-purple-400 font-semibold shrink-0">0.00 m/s</span>
+            </div>
+            <input id="sl-vx" type="range" min="0" max="2.50" step="0.05" value="0">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
+              <label for="sl-mu" class="text-slate-300 font-medium" title="Footpad Coulomb friction coefficient |F_t| <= mu * F_n (dimensionless); splay check compares mu vs tan(theta)">Pad Friction (<span class="font-mono-tech sym-tip">&mu;</span>, -)</label>
+              <span id="val-mu" class="font-mono-tech text-purple-400 font-semibold shrink-0">0.75</span>
+            </div>
+            <input id="sl-mu" type="range" min="0.10" max="1.20" step="0.05" value="0.75">
+          </div>
+
+          <button id="btnResetLevel" type="button" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 transition">
+            Reset to Level Vertical Drop
+          </button>
+        </div>
+      </details>
+
+      <!-- Optional Comparison: Crushable Honeycomb Core (off by default) -->
+      <details id="secRealism" class="panel-disclosure">
+        <summary>Optional Comparison: Crushable Honeycomb</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-2.5 text-xs">
+          <div class="space-y-1.5">
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 font-medium">
+              <input id="chkCrushCore" type="checkbox" class="w-4 h-4 accent-emerald-400">
+              <span>Crushable Honeycomb Core (plastic W_p)</span>
+            </label>
+            <div id="crushControlsWrap" hidden class="pl-6 space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <label for="sl-crush-f" class="text-emerald-300">Yield Force F_crush</label>
+                <span id="val-crush-f" class="font-mono-tech text-emerald-300 font-semibold">60 N/leg</span>
+              </div>
+              <input id="sl-crush-f" type="range" min="15" max="200" step="5" value="60">
+            </div>
+          </div>
+
+          <p class="text-[10px] text-slate-400 leading-snug border-t border-slate-800 pt-2">
+            Defaults OFF to preserve the textbook &sect;15.5 spring-damper baseline. Enable to compare reusable damped springs against Apollo-style plastic honeycomb crushing on one plot.
+          </p>
+        </div>
+      </details>
+
+      <!-- Telemetry Readout Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5" title="Undamped natural angular frequency omega_0 = sqrt(k_eff / m) [rad/s]">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Natural Freq <span class="sym-tip">&omega;&#8320;</span></div>
+          <div id="tel-w0" class="text-sm sm:text-base font-bold font-mono-tech text-sky-400 mt-0.5">--</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5" title="Critical vertical damping coefficient b_crit = sqrt(4 * m * k_eff) [N*s/m]">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Crit. Damping <span class="sym-tip">b_crit</span></div>
+          <div id="tel-bcrit" class="text-sm sm:text-base font-bold font-mono-tech text-sky-400 mt-0.5">--</div>
+        </div>
+        <div id="card-ymax" class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 transition-colors" title="Maximum compression measured along any strut axis [mm]; stiff end stop at 50 mm">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Max Axial Stroke</div>
+          <div id="tel-ymax" class="text-sm sm:text-base font-bold font-mono-tech text-emerald-400 mt-0.5">--</div>
+        </div>
+        <div id="card-gmax" class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 transition-colors" title="Peak total ground-reaction load factor |F_ground| / (m * 9.81). Includes 1 G static weight at rest and ground friction.">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider"><span class="sym-tip">Peak Load Factor</span></div>
+          <div id="tel-gmax" class="text-sm sm:text-base font-bold font-mono-tech text-amber-400 mt-0.5">--</div>
+          <div class="text-[10px] text-slate-400 leading-tight mt-0.5">F_ground / (m&middot;9.81); 1 G at rest</div>
+        </div>
+        <div id="card-alpha" class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 col-span-2 transition-colors" title="Static tip-over limit arctan(R_foot*cos(45 deg)/h_CoM) plus dynamic pitch excursion from impact momentum & drift">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Tip-Over <span class="sym-tip">&alpha;_max</span> / Dyn</div>
+          <div id="tel-alpha" class="text-sm sm:text-base font-bold font-mono-tech text-purple-400 mt-0.5">--</div>
+          <div id="tel-alpha-margin" class="text-[11px] font-mono-tech text-emerald-300 mt-0.5">--</div>
+          <div id="tel-dyn-tip" class="text-[10px] font-mono-tech text-sky-300 leading-tight mt-0.5">Dyn max |&phi;&minus;&alpha;|: --</div>
+          <div id="tel-alpha-note" class="text-[10px] text-slate-400 leading-tight mt-0.5">Static check + dynamic impact check</div>
+        </div>
+      </div>
+
+      <!-- A1–A8, A12: Interactive Free Body Diagram (FBD), 3 Views, 5 Snapshots, EOM Derivation & PNG >= 2400px -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-100">
+              Free Body Diagram (FBD) &amp; Derivation
+            </h2>
+            <p id="fbdViewCaption" class="text-[11px] text-slate-400">
+              Whole lander: external weight W = mg balanced by ground normal N (4 legs) and friction f.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="fbdThemeSelect" aria-label="FBD theme for view and PNG export" class="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] text-slate-200">
+              <option value="dark">Dark FBD</option>
+              <option value="light">Light (Poster)</option>
+            </select>
+            <button id="btnExportFbdPng" type="button" title="Export crisp FBD PNG at 2400 x 1400 px for poster" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-sky-300 transition">
+              &#8681; 2400px PNG
+            </button>
+            <button id="btnToggleFbd" type="button" aria-expanded="true" aria-controls="fbdPanelBody" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-300 transition">
+              Hide
+            </button>
+          </div>
+        </div>
+
+        <div id="fbdPanelBody" class="space-y-2.5">
+          <!-- A4: Three switchable FBD views -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex flex-wrap bg-slate-950/90 p-0.5 rounded-lg border border-slate-800 text-[11px] font-medium" role="group" aria-label="FBD isolation view">
+              <button id="fbd-view-lander" type="button" data-fbd-view="lander" class="px-2 py-1 rounded-md transition bg-sky-600 text-white shadow">(a) Whole Lander</button>
+              <button id="fbd-view-leg" type="button" data-fbd-view="leg" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">(b) Isolated Leg</button>
+              <button id="fbd-view-footpad" type="button" data-fbd-view="footpad" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">(c) Footpad Alone</button>
+            </div>
+          </div>
+
+          <!-- A5: Key-moment snapshot buttons -->
+          <div class="flex flex-wrap bg-slate-950/90 p-0.5 rounded-lg border border-slate-800 text-[10px] font-medium gap-0.5" role="group" aria-label="FBD key-moment snapshot buttons">
+            <button id="fbd-mode-live" type="button" data-fbd-mode="live" class="px-2 py-1 rounded-md transition bg-sky-600 text-white shadow">Live</button>
+            <button id="fbd-mode-freefall" type="button" data-fbd-mode="freefall" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">Before Contact</button>
+            <button id="fbd-mode-peakcomp" type="button" data-fbd-mode="peakcomp" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">Peak Comp.</button>
+            <button id="fbd-mode-peakg" type="button" data-fbd-mode="peakg" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">Peak G</button>
+            <button id="fbd-mode-equilibrium" type="button" data-fbd-mode="equilibrium" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">Equilibrium</button>
+            <button id="fbd-mode-rebound" type="button" data-fbd-mode="rebound" class="px-2 py-1 rounded-md transition text-slate-300 hover:text-white">Rebound</button>
+          </div>
+
+          <!-- FBD Canvas (A1–A3) -->
+          <div class="w-full h-[310px] rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+            <canvas id="fbdCanvas" class="w-full h-full block" role="img" aria-label="Interactive Free Body Diagram"></canvas>
+          </div>
+
+          <!-- Live Force Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs font-mono-tech">
+            <div class="bg-slate-950/85 border border-amber-500/35 rounded-lg px-2 py-1.5">
+              <div class="text-[10px] text-amber-300/90">Weight W = m&middot;g</div>
+              <div id="fbd-val-mg" class="font-bold text-amber-300 text-xs">-- N</div>
+            </div>
+            <div class="bg-slate-950/85 border border-sky-500/35 rounded-lg px-2 py-1.5">
+              <div class="text-[10px] text-sky-300/90">Spring F_k / Normal N</div>
+              <div id="fbd-val-fs" class="font-bold text-sky-300 text-xs">-- N</div>
+              <div id="fbd-val-fn" class="text-[10px] text-slate-400">N = -- N</div>
+            </div>
+            <div class="bg-slate-950/85 border border-purple-500/35 rounded-lg px-2 py-1.5">
+              <div class="text-[10px] text-purple-300/90">Damper F_c = b&middot;s&prime;</div>
+              <div id="fbd-val-fd" class="font-bold text-purple-300 text-xs">-- N</div>
+            </div>
+            <div class="bg-slate-950/85 border border-emerald-500/35 rounded-lg px-2 py-1.5">
+              <div class="text-[10px] text-emerald-300/90">Friction f_i / F_t</div>
+              <div id="fbd-val-ft" class="font-bold text-emerald-300 text-xs">-- N</div>
+            </div>
+          </div>
+
+          <!-- A5: Live Newton's 2nd Law readout -->
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] font-mono-tech text-slate-200 space-y-1">
+            <div id="fbdEqBar">&Sigma;F_y = N &minus; m&middot;g = m&middot;a_y</div>
+          </div>
+
+          <!-- A8: Explicit Footpad Splay Note -->
+          <div class="bg-amber-950/25 border border-amber-500/35 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-200/95 leading-snug">
+            <strong>Footpad Splay Note (C2):</strong> In the default &sect;15.5 model, pad friction resists lateral chassis velocity <code>v_t</code> only and does <em>not</em> carry the splayed strut&rsquo;s outward radial component <code>F_axial&middot;sin(&theta;)</code>. A real footpad needs <code>&mu; &ge; tan(&theta;)</code> (0.70 at 35&deg;) to prevent outward splay slip.
+          </div>
+
+          <!-- A6: Step-by-Step Equation of Motion Derivation with Live Substituted Numbers -->
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px]">
+            <h3 class="font-bold uppercase tracking-wider text-sky-300 text-[10px]">Step-by-Step Equation of Motion (&sect;15.5, Live Numbers)</h3>
+            <div id="fbdDerivationSteps" class="font-mono-tech text-[11px] text-slate-300 space-y-1 leading-snug"></div>
+          </div>
+
+          <!-- 3-Phase Cards & A12 Damping Regimes -->
+          <div class="space-y-1.5 text-xs">
+            <div id="wt-phase-1" class="rounded-lg border border-slate-800 bg-slate-950/70 p-2 transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-100">1. Free Fall</span>
+                <span id="wt-p1-stat" class="font-mono-tech text-[10px] text-sky-300">v&#8320; = -- m/s</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">Only W = m&middot;g acts; E_g converts to E_k up to impact speed v&#8320;.</p>
+            </div>
+            <div id="wt-phase-2" class="rounded-lg border border-slate-800 bg-slate-950/70 p-2 transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-100">2. Touchdown Compression</span>
+                <span id="wt-p2-stat" class="font-mono-tech text-[10px] text-amber-300">Peak: -- G / -- mm</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">4 springs store E_s while dampers dissipate E_d; governed by y&Prime; + 2&zeta;&omega;&#8320;y&prime; + &omega;&#8320;&sup2;y = g.</p>
+            </div>
+            <div id="wt-phase-3" class="rounded-lg border border-slate-800 bg-slate-950/70 p-2 transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-100">3. Settled Equilibrium</span>
+                <span id="wt-p3-stat" class="font-mono-tech text-[10px] text-emerald-300">y_eq = -- mm</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">Velocity stops (F_c = 0); static spring force balances weight (N = m&middot;g cos &alpha;).</p>
+            </div>
+
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-200">Damping Regimes: Bounce vs Load Trade-Off (Click to Demo)</h3>
+              </div>
+              <div class="space-y-1 text-[11px]">
+                <button id="wt-reg-under" type="button" data-zeta="0.15" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
+                  <span class="font-mono-tech text-amber-300 shrink-0 font-semibold">Underdamped (&zeta;=0.15)</span>
+                  <span class="text-slate-400 text-right">Low peak load (10.5 G) but rebounds &amp; risks tip-over on slopes.</span>
+                </button>
+                <button id="wt-reg-fast" type="button" data-zeta="0.80" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
+                  <span class="font-mono-tech text-emerald-300 shrink-0 font-semibold">Near-Critical (&zeta;=0.80)</span>
+                  <span class="text-slate-400 text-right">Engineering sweet spot: zero bounce, fast settle, moderate load (20.5 G).</span>
+                </button>
+                <button id="wt-reg-over" type="button" data-zeta="1.40" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
+                  <span class="font-mono-tech text-purple-300 shrink-0 font-semibold">Overdamped (&zeta;=1.40)</span>
+                  <span class="text-slate-400 text-right">No bounce, short stroke, but viscous shock b_eff&middot;v&#8320; spikes load to 35.9 G.</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Energy Conservation, Dissipation & A11 Energy Story -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">Where Did the Energy Go? (Live)</h2>
+            <span id="energyPhaseNote" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="en-closure" class="text-[11px] font-mono-tech px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">&check; Closure: --%</span>
+            <div class="text-xs font-mono-tech text-slate-200">
+              Total <span id="en-tot" class="text-sky-300 font-bold">0.00 J</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full h-3.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden flex mb-2.5" role="img" aria-label="Stacked energy distribution bar">
+          <div id="bar-ek-stack" class="energy-seg h-full bg-sky-400" style="width: 0%"></div>
+          <div id="bar-eg-stack" class="energy-seg h-full bg-indigo-400" style="width: 100%"></div>
+          <div id="bar-es-stack" class="energy-seg h-full bg-emerald-400" style="width: 0%"></div>
+          <div id="bar-ed-stack" class="energy-seg h-full bg-orange-400" style="width: 0%"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-950/75 border border-slate-800/80 rounded-lg p-2">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="flex items-center gap-1.5 text-slate-300 font-medium"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block" aria-hidden="true"></span>Kinetic (E_k)</span>
+              <span id="en-ek-pct" class="font-mono-tech text-sky-300 font-semibold">0%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div id="bar-ek" class="energy-seg h-full bg-sky-400" style="width: 0%"></div>
+            </div>
+            <div id="en-ek-val" class="font-mono-tech text-xs font-semibold text-slate-300">0.00 J</div>
+          </div>
+
+          <div class="bg-slate-950/75 border border-slate-800/80 rounded-lg p-2">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="flex items-center gap-1.5 text-slate-300 font-medium"><span class="w-2 h-2 rounded-full bg-indigo-400 inline-block" aria-hidden="true"></span>Gravitational (E_g)</span>
+              <span id="en-eg-pct" class="font-mono-tech text-indigo-300 font-semibold">100%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div id="bar-eg" class="energy-seg h-full bg-indigo-400" style="width: 100%"></div>
+            </div>
+            <div id="en-eg-val" class="font-mono-tech text-xs font-semibold text-slate-300">0.00 J</div>
+          </div>
+
+          <div class="bg-slate-950/75 border border-slate-800/80 rounded-lg p-2" title="Sum over all 4 legs of (1/2)*k_leg*s_i^2 plus end-stop and chassis-contact spring energy">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="flex items-center gap-1.5 text-slate-300 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block" aria-hidden="true"></span>Elastic (E_s, 4 legs)</span>
+              <span id="en-es-pct" class="font-mono-tech text-emerald-300 font-semibold">0%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div id="bar-es" class="energy-seg h-full bg-emerald-400" style="width: 0%"></div>
+            </div>
+            <div id="en-es-val" class="font-mono-tech text-xs font-semibold text-slate-300">0.00 J</div>
+          </div>
+
+          <div class="bg-slate-950/75 border border-slate-800/80 rounded-lg p-2">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="flex items-center gap-1.5 text-slate-300 font-medium"><span class="w-2 h-2 rounded-full bg-orange-400 inline-block" aria-hidden="true"></span>Dissipated (E_d)</span>
+              <span id="en-ed-pct" class="font-mono-tech text-orange-300 font-semibold">0%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div id="bar-ed" class="energy-seg h-full bg-orange-400" style="width: 0%"></div>
+            </div>
+            <div id="en-ed-val" class="font-mono-tech text-xs font-semibold text-slate-300">0.00 J</div>
+            <div id="en-ed-split" class="font-mono-tech text-[10px] text-slate-400 mt-0.5"></div>
+          </div>
+        </div>
+
+        <!-- A11: Energy Story Narrative -->
+        <p id="energyStoryText" class="mt-2.5 text-[11px] text-slate-300 bg-slate-950/75 border border-slate-800 rounded-lg px-2.5 py-2 leading-snug">
+          Drop energy flows E_g &rarr; E_k during free fall, then splits into reversible spring storage E_s and irreversible damper heat E_d at touchdown.
+        </p>
+      </div>
+
+      <!-- Synchronized 2D Plots -->
+      <div class="grid grid-cols-1 gap-3">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+            <span class="text-xs font-bold text-slate-100">Axial Strut Stroke s(t) [mm]</span>
+            <div class="flex items-center gap-2 text-[11px] font-mono-tech">
+              <span class="text-slate-300">--- Analytic</span>
+              <span class="text-rose-400 font-semibold">--- 50 mm Stop</span>
+              <button id="btnExportPlotY" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[10px]">&#8681; PNG</button>
+            </div>
+          </div>
+          <div class="w-full h-44">
+            <canvas id="plotY" class="w-full h-full rounded-lg bg-slate-950/90 border border-slate-800" aria-label="Axial strut stroke over time chart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+            <span class="text-xs font-bold text-slate-100" title="Total ground-reaction force divided by m*9.81 (includes 1 G weight at rest and friction)">Ground-Reaction Load Factor [G]</span>
+            <div class="flex items-center gap-2 text-[11px] font-mono-tech">
+              <span id="plotGLimitLegend" class="text-rose-400 font-semibold">--- 22.0 G Limit</span>
+              <button id="btnExportPlotG" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[10px]">&#8681; PNG</button>
+            </div>
+          </div>
+          <div class="w-full h-44">
+            <canvas id="plotG" class="w-full h-full rounded-lg bg-slate-950/90 border border-slate-800" aria-label="Ground-reaction load factor chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Crush-Core Summary Box -->
+      <div id="crushStatsBox" hidden class="bg-emerald-950/20 border border-emerald-500/35 rounded-xl p-3"></div>
+
+      <!-- Task 2: Analytic §15.5 Validation Panel -->
+      <details id="secValidation" class="panel-disclosure" open>
+        <summary>Validation: Closed-Form &sect;15.5 Analytic vs Simulated</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="validationStatus" class="text-[11px] font-mono-tech px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">Valid level-drop comparison</span>
+            <div class="text-[11px] text-slate-300">
+              Max Energy Closure Drift: <span id="valEnergyClosure" class="font-mono-tech font-bold text-emerald-300">--</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+            <div id="validationTableWrap" class="xl:col-span-8 table-scroll bg-slate-950/80 border border-slate-800 rounded-lg p-2.5">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-700 text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="pb-1.5 pr-2">Metric</th>
+                    <th class="pb-1.5 px-2">Analytic (&sect;15.5)</th>
+                    <th class="pb-1.5 px-2">Simulated (4-Leg)</th>
+                    <th class="pb-1.5 pl-2">Error / Diff</th>
+                  </tr>
+                </thead>
+                <tbody id="validationTbody"></tbody>
+              </table>
+            </div>
+
+            <div class="xl:col-span-4 bg-slate-950/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5 text-[11px] text-slate-400">
+              <div class="font-bold text-slate-200">Why Simulated &ne; Linear Analytic at Large Stroke</div>
+              <p>
+                On level drops with &zeta; = 0.15, the load-factor gap grows with stroke (~3% at 15 mm, ~5% at 20 mm, ~9% at 34 mm). A <strong>likely explanation</strong> (not formally proven here) is that the 4-leg simulator tracks the true changing strut inclination as the leg compresses, whereas the textbook linear ODE assumes constant <code>s &approx; y&middot;cos(&theta;)</code>.
+              </p>
+              <p class="text-[10px] text-slate-500">
+                Also note: near &zeta; &approx; 0.70, the linear ODE briefly predicts tensile reaction (F &lt; 0), which the one-way ground contact clamp (F &ge; 0) removes.
+              </p>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Task 4b: Preset Overlay Comparison (ζ = 0.15, 0.80, 1.40) -->
+      <details id="secPresetOverlay" class="panel-disclosure">
+        <summary>Preset Overlay Comparison (&zeta; = 0.15 vs 0.80 vs 1.40)</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono-tech">
+            <span class="text-amber-300">&#9644; Underdamped (&zeta;=0.15)</span>
+            <span class="text-emerald-300">&#9644; Fast-Settle (&zeta;=0.80)</span>
+            <span class="text-purple-300">&#9644; Overdamped (&zeta;=1.40)</span>
+            <span class="text-rose-400">--- Limit</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2">
+              <div class="text-[11px] font-semibold text-slate-300 mb-1">Axial Stroke s(t) [mm]</div>
+              <div class="w-full h-40"><canvas id="plotPresetS" class="w-full h-full rounded"></canvas></div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2">
+              <div class="text-[11px] font-semibold text-slate-300 mb-1">Load Factor [G]</div>
+              <div class="w-full h-40"><canvas id="plotPresetG" class="w-full h-full rounded"></canvas></div>
+            </div>
+          </div>
+          <div class="table-scroll bg-slate-950/80 border border-slate-800 rounded-lg p-2.5">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-700 text-[10px] uppercase tracking-wider text-slate-400">
+                  <th class="pb-1.5 pr-2">Regime</th>
+                  <th class="pb-1.5 px-2">Peak Load</th>
+                  <th class="pb-1.5 px-2">Max Stroke</th>
+                  <th class="pb-1.5 px-2">Settle Time</th>
+                  <th class="pb-1.5 px-2">Bounce</th>
+                  <th class="pb-1.5 pl-2">Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="presetOverlayTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
+      <!-- Task 4a: Design Mode (Recommendation, Design Space & Theta Sweep) -->
+      <details id="secDesignMode" class="panel-disclosure">
+        <summary>Design Mode — Parameter Sizing &amp; Feasible Design Space</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-3 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+            <div>
+              <label for="dm-m" class="block text-[10px] text-slate-400 uppercase mb-0.5">Mass m [kg]</label>
+              <input id="dm-m" type="number" min="0.5" max="5.0" step="0.1" value="1.50" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 font-mono-tech text-xs text-slate-100">
+            </div>
+            <div>
+              <label for="dm-v0" class="block text-[10px] text-slate-400 uppercase mb-0.5">Touchdown v&#8320; [m/s]</label>
+              <input id="dm-v0" type="number" min="0.3" max="4.5" step="0.1" value="2.43" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 font-mono-tech text-xs text-slate-100">
+            </div>
+            <div>
+              <label for="dm-smax" class="block text-[10px] text-slate-400 uppercase mb-0.5">Max Stroke [mm]</label>
+              <input id="dm-smax" type="number" min="10" max="80" step="5" value="50" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 font-mono-tech text-xs text-slate-100">
+            </div>
+            <div>
+              <label for="dm-glim" class="block text-[10px] text-slate-400 uppercase mb-0.5">Load Limit [G]</label>
+              <input id="dm-glim" type="number" min="3" max="40" step="0.5" value="22.0" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 font-mono-tech text-xs text-slate-100">
+            </div>
+            <button id="btnApplyDesign" type="button" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">
+              Apply to Simulator
+            </button>
+          </div>
+
+          <div id="dmRecommendation" class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 text-xs"></div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2">
+              <div class="text-[11px] font-semibold text-slate-300 mb-1">Design Space: Peak Load Factor vs Max Stroke (Analytic &sect;15.5)</div>
+              <div class="w-full h-44"><canvas id="plotDesignSpace" class="w-full h-full rounded"></canvas></div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2">
+              <div class="text-[11px] font-semibold text-slate-300 mb-1">Sensitivity vs Leg Angle &theta; (Amber: Load G &bull; Blue: Stroke mm)</div>
+              <div class="w-full h-44"><canvas id="plotThetaSweep" class="w-full h-full rounded"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Task 4d & Task 7: CAD, Dimensions & 1:10 Scaling Note -->
+      <details id="secCadScale" class="panel-disclosure">
+        <summary>CAD, Key Dimensions &amp; 1:10 Scaling Note</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-3 text-xs text-slate-300">
+          <!-- Scaling Note + Opt-In 1:10 Froude/Cauchy Scaling Helper -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-2">
+            <h3 class="font-bold text-sky-300 text-xs uppercase tracking-wider">1:10 Scaling Note &amp; Opt-In Froude Scaling Helper</h3>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              This simulator scales <strong>geometric length</strong> by <code>1:10</code> (220 mm strut &harr; 2.20 m full-scale). It does <strong>not</strong> silently mutate mass, stiffness, or speed. Under Froude similarity in equal gravity (<code>Fr = v / &radic;(gL)</code>), speed scales as <code>&radic;L = 0.316</code>, mass as <code>L&sup3; = 0.001</code>, and stiffness as <code>L&sup2; = 0.01</code>. Enter full-scale targets below to preview or optionally apply 1:10 scaled values:
+            </p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end pt-1">
+              <div>
+                <label for="sc-m-full" class="block text-[10px] text-slate-400 uppercase mb-0.5">1:1 Mass [kg]</label>
+                <input id="sc-m-full" type="number" min="500" max="5000" step="100" value="1500" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 font-mono-tech text-xs text-slate-100">
+              </div>
+              <div>
+                <label for="sc-v-full" class="block text-[10px] text-slate-400 uppercase mb-0.5">1:1 Speed [m/s]</label>
+                <input id="sc-v-full" type="number" min="0.5" max="6.0" step="0.1" value="2.5" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 font-mono-tech text-xs text-slate-100">
+              </div>
+              <div>
+                <label for="sc-k-full" class="block text-[10px] text-slate-400 uppercase mb-0.5">1:1 k_leg [N/m]</label>
+                <input id="sc-k-full" type="number" min="20000" max="400000" step="10000" value="150000" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 font-mono-tech text-xs text-slate-100">
+              </div>
+              <button id="btnApplyScaling" type="button" class="px-2.5 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs transition">
+                Apply 1:10 Scale
+              </button>
+            </div>
+            <div id="scOutput" class="font-mono-tech text-[11px] text-emerald-300"></div>
+          </div>
+
+          <!-- Key Dimensions Table (computed directly from js/physics.js constants) -->
+          <div class="table-scroll bg-slate-950/80 border border-slate-800 rounded-lg p-2.5">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-700 text-[10px] uppercase tracking-wider text-slate-400">
+                  <th class="pb-1.5 pr-2">Parameter</th>
+                  <th class="pb-1.5 px-2">1:10 Model Value</th>
+                  <th class="pb-1.5 px-2">1:1 Geometric Equivalent (&times;10)</th>
+                  <th class="pb-1.5 pl-2">Source Constant</th>
+                </tr>
+              </thead>
+              <tbody class="font-mono-tech text-[11px]">
+                <tr class="border-b border-slate-800/80"><td class="py-1 pr-2 font-sans text-slate-300">Primary Strut Extended Length</td><td class="py-1 px-2 text-sky-300">220 mm</td><td class="py-1 px-2 text-slate-400">2.20 m</td><td class="py-1 pl-2 text-slate-400">L0_M = 0.220 m</td></tr>
+                <tr class="border-b border-slate-800/80"><td class="py-1 pr-2 font-sans text-slate-300">Upper Clevis Radius</td><td class="py-1 px-2 text-sky-300">102 mm</td><td class="py-1 px-2 text-slate-400">1.02 m</td><td class="py-1 pl-2 text-slate-400">R_TOP_M = 0.102 m</td></tr>
+                <tr class="border-b border-slate-800/80"><td class="py-1 pr-2 font-sans text-slate-300">Footpad Hub Offset</td><td class="py-1 px-2 text-sky-300">9 mm</td><td class="py-1 px-2 text-slate-400">0.09 m</td><td class="py-1 pl-2 text-slate-400">H_PAD_M = 0.009 m</td></tr>
+                <tr class="border-b border-slate-800/80"><td class="py-1 pr-2 font-sans text-slate-300">Max Axial Stroke (End Stop)</td><td class="py-1 px-2 text-sky-300">50 mm</td><td class="py-1 px-2 text-slate-400">0.50 m</td><td class="py-1 pl-2 text-slate-400">MAX_STROKE_MM = 50</td></tr>
+                <tr class="border-b border-slate-800/80"><td class="py-1 pr-2 font-sans text-slate-300">Footpad Stance Diameter (at &theta;=35&deg;)</td><td class="py-1 px-2 text-sky-300">456.4 mm</td><td class="py-1 px-2 text-slate-400">4.56 m</td><td class="py-1 pl-2 text-slate-400">2&middot;(R_TOP + L0&middot;sin35&deg;)</td></tr>
+                <tr><td class="py-1 pr-2 font-sans text-slate-300">Default Mass / Leg Angle</td><td class="py-1 px-2 text-sky-300">1.50 kg / 35&deg;</td><td class="py-1 px-2 text-slate-400">Not auto-scaled</td><td class="py-1 pl-2 text-slate-400">DEFAULT_PARAMS</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- CAD Deliverable Placeholders (no fabricated files) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+            <div class="border border-dashed border-slate-700 rounded-lg p-3 bg-slate-950/60 text-center space-y-1">
+              <div class="font-mono-tech text-amber-300 font-semibold">[CAD Placeholder]</div>
+              <div class="font-mono-tech text-slate-300">assets/cad/leg.png</div>
+              <div class="text-slate-500">Single telescopic leg + lattice struts render (supply your CAD export)</div>
+            </div>
+            <div class="border border-dashed border-slate-700 rounded-lg p-3 bg-slate-950/60 text-center space-y-1">
+              <div class="font-mono-tech text-amber-300 font-semibold">[CAD Placeholder]</div>
+              <div class="font-mono-tech text-slate-300">assets/cad/assembly.png</div>
+              <div class="text-slate-500">Full 4-leg octagonal assembly isometric render (supply your CAD export)</div>
+            </div>
+            <div class="border border-dashed border-slate-700 rounded-lg p-3 bg-slate-950/60 text-center space-y-1">
+              <div class="font-mono-tech text-amber-300 font-semibold">[CAD Placeholder]</div>
+              <div class="font-mono-tech text-slate-300">assets/cad/drawing.pdf</div>
+              <div class="text-slate-500">Dimensioned orthographic engineering drawing (supply PDF)</div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Real Spacecraft Landing Gear Reference Panel (Task 6: Verified Sources + Honest Citation-Needed Flags) -->
+      <details id="secRealSpacecraft" class="panel-disclosure">
+        <summary>Real Spacecraft Legs &amp; References (Apollo LM, Vikram &amp; Falcon 9)</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <article class="bg-slate-950/75 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-100">Apollo Lunar Module</h3>
+                <span class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">NASA &middot; 1969</span>
+              </div>
+              <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                <li><strong>4 tripod legs</strong> with ball-joint footpads and <strong>crushable aluminum honeycomb</strong> energy absorbers.</li>
+                <li><strong>Envelope:</strong> up to 3.0 m/s (10 ft/s) vertical level, or 2.1 m/s vertical + 1.2 m/s horizontal (<a href="https://ntrs.nasa.gov/citations/19720018253" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline">NASA TN D-6850</a>).</li>
+              </ul>
+            </article>
+
+            <article class="bg-slate-950/75 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-100">Chandrayaan-3 Vikram</h3>
+                <span class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">ISRO &middot; 2023</span>
+              </div>
+              <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                <li><strong>Nominal envelope (ISRO):</strong> &le; 2.0 m/s vertical, &le; 0.5 m/s horizontal, &le; 12&deg; slope.</li>
+                <li><strong>Crushable honeycomb energy ratings</strong> (~1,700 J nominal / 4,000 J limit) &amp; 3.0 m/s qualification: <span class="text-amber-300 font-mono-tech">[citation needed]</span>.</li>
+              </ul>
+            </article>
+
+            <article class="bg-slate-950/75 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-100">Falcon 9 First Stage</h3>
+                <span class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">SpaceX &middot; 2015+</span>
+              </div>
+              <ul class="text-[11px] text-slate-300 space-y-1 list-disc list-inside">
+                <li><strong>4 carbon-fiber / aluminum-honeycomb legs</strong> with high-pressure helium pneumatic deployment &amp; replaceable crush cores: <span class="text-amber-300 font-mono-tech">[citation needed — no primary SpaceX/NASA paper verified]</span>.</li>
+              </ul>
+            </article>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            <strong>Model vs. Flight Hardware:</strong> Real planetary landers use one-time plastic honeycomb crushing so kinetic energy dissipates irreversibly with zero bounce in low gravity. This 1:10 reusable spring-damper model (&sect;15.5) lets you vary &zeta; to study the same energy-dissipation vs. rebound tradeoff — or enable the <strong>Crush-Core Comparison</strong> toggle in the sidebar to compare both mechanisms on one plot.
+          </p>
+        </div>
+      </details>
+
+      <!-- A10: Glossary with Units -->
+      <details id="secGlossary" class="panel-disclosure">
+        <summary>Glossary of Symbols &amp; Units</summary>
+        <div class="px-3.5 pb-3.5 pt-1 grid grid-cols-1 gap-1.5 text-[11px] text-slate-300">
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-sky-300 font-bold">&zeta;</code> <span class="text-slate-400">[dimensionless]</span> — <strong>Damping ratio</strong> <code>b_eff / b_crit</code>. &lt;1 underdamped (oscillates/bounces), =1 critical, &gt;1 overdamped.</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-sky-300 font-bold">&omega;&#8320;</code> <span class="text-slate-400">[rad/s]</span> — <strong>Undamped natural angular frequency</strong> <code>&radic;(k_eff / m)</code>.</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-sky-300 font-bold">b_crit</code> <span class="text-slate-400">[N&middot;s/m]</span> — <strong>Critical vertical damping</strong> <code>&radic;(4&middot;m&middot;k_eff)</code>; smallest damping that prevents oscillation.</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-sky-300 font-bold">k_eff</code> <span class="text-slate-400">[N/m]</span> — <strong>Effective vertical stiffness</strong> of 4 splayed struts: <code>4&middot;k_leg&middot;cos&sup2;(&theta;)</code>.</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-amber-300 font-bold">Load Factor (G)</code> <span class="text-slate-400">[Earth G]</span> — Total ground-reaction force divided by <code>m&middot;9.81</code> (includes 1 G static weight at rest and friction).</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-emerald-300 font-bold">Stroke (s)</code> <span class="text-slate-400">[mm]</span> — Axial compression measured along each telescopic leg strut axis (<code>s &approx; y&middot;cos&theta;</code> for small sag).</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-rose-300 font-bold">End Stop</code> <span class="text-slate-400">[50 mm]</span> — Stiff mechanical bottom-out bumper (<code>k_stop = 80 kN/m</code>) engaged if axial stroke exceeds 50 mm.</div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-lg p-2"><code class="text-purple-300 font-bold">Equilibrium Sag (y_eq, s_eq)</code> <span class="text-slate-400">[mm]</span> — Static deflection under weight once settled: <code>y_eq = m&middot;g / k_eff</code>, <code>s_eq = y_eq&middot;cos&theta;</code>.</div>
+        </div>
+      </details>
+
+      <!-- A13 & C8: About This Model (Textbook §15.5 Core vs Extensions, Assumptions & Limitations) -->
+      <details id="secLimitations" class="panel-disclosure" open>
+        <summary>About This Model — &sect;15.5 Core, Extensions &amp; Limitations</summary>
+        <div class="px-3.5 pb-3.5 pt-1 space-y-2.5 text-[11px] text-slate-300">
+          <div class="bg-slate-950/75 border border-sky-500/30 rounded-lg p-2.5 space-y-1">
+            <div class="font-bold text-sky-300 uppercase tracking-wider text-[10px]">Textbook OpenStax &sect;15.5 Core</div>
+            <p class="text-slate-400 leading-snug">
+              Linear damped harmonic oscillator <code>m&middot;y&Prime; + b_eff&middot;y&prime; + k_eff&middot;y = m&middot;g</code> with <code>k_eff = 4&middot;k_leg&middot;cos&sup2;(&theta;)</code>, <code>&omega;&#8320; = &radic;(k_eff/m)</code>, <code>b_crit = &radic;(4&middot;m&middot;k_eff)</code>, and damping regimes (&zeta; &lt; 1, &approx; 1, &gt; 1).
+            </p>
+          </div>
+          <div class="bg-slate-950/75 border border-purple-500/30 rounded-lg p-2.5 space-y-1">
+            <div class="font-bold text-purple-300 uppercase tracking-wider text-[10px]">Project Extensions Beyond &sect;15.5</div>
+            <p class="text-slate-400 leading-snug">
+              Per-leg one-way ground contact (F &ge; 0), true strut-axis geometry, stiff 50 mm end stop, 2D planar pitch &amp; chassis contact, terrain slope (&alpha;), initial tilt (&phi;&#8320;), sideways drift (v_x), Coulomb pad friction (&mu;), plus opt-in leg inertia, crushable honeycomb, and regolith sinkage toggles.
+            </p>
+          </div>
+          <div class="bg-slate-950/75 border border-rose-500/30 rounded-lg p-2.5 space-y-1">
+            <div class="font-bold text-rose-300 uppercase tracking-wider text-[10px]">Key Limitations (C8)</div>
+            <ul class="text-slate-400 space-y-1 list-disc list-inside leading-snug">
+              <li><strong>Educational &sect;15.5 model only</strong> — not a spacecraft structural qualification tool.</li>
+              <li><strong>Rigid body</strong> — no chassis flex, joint backlash, or strut buckling.</li>
+              <li><strong>Linear spring-damper default</strong> — real flight legs use crushable honeycomb (available as an opt-in toggle).</li>
+              <li><strong>No footpad sinking &amp; massless legs by default</strong> — both are opt-in extensions.</li>
+              <li><strong>1:10 geometric scale</strong> — mass, stiffness, and speed are user inputs unless scaled via the Froude helper.</li>
+              <li><strong>No pad splay force in default mode</strong> — outward strut component <code>F_axial&middot;sin(&theta;)</code> is reported as Splay &mu; margin, not carried by pad friction.</li>
+              <li><strong>Regularised/piecewise Coulomb friction</strong> — static hold uses a tight velocity threshold rather than exact rigid complementarity.</li>
+              <li><strong>Static tip-over &alpha;_max</strong> ignores drift and impact momentum (check the dynamic <code>|&phi;&minus;&alpha;|</code> readout alongside it).</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+    </aside>
+  </main>
+
+  <!-- Native Modal Dialog: Project 26 README & FBD Viewer -->
+  <dialog id="readmeDialog" closedby="any" class="bg-slate-900 text-slate-100 border border-slate-700 rounded-2xl max-w-3xl w-[calc(100%-1.5rem)] p-0 shadow-2xl">
+    <div class="flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-100">Project 26: Documentation &amp; FBD</h2>
+            <span id="readmeSourcePill" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300">
+              README.md
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            NST-SVYASA B.Tech First Year &bull; OpenStax University Physics &sect;15.5 (Damped Oscillations)
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="./README.md" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-400/40 text-xs font-semibold text-sky-200 transition">
+            Open README.md
+          </a>
+          <form method="dialog">
+            <button type="submit" aria-label="Close project documentation dialog" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300">
+              Close
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div id="readmeDialogBody" class="p-4 sm:p-5 space-y-4 max-h-[72dvh] overflow-y-auto text-xs sm:text-sm text-slate-300 leading-relaxed">
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toastBanner" role="status" aria-live="polite" data-visible="false" class="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-sky-400/50 text-xs font-semibold text-sky-200 shadow-2xl backdrop-blur-md">
+  </div>
+
+  <script src="./js/physics.js"></script>
+  <script src="./js/three-scene.js"></script>
+  <script src="./js/ui.js"></script>
 </body>
 </html>
