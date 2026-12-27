@@ -48,7 +48,7 @@ for (let i = 1; i <= 3; i++) {
     run: i,
     fallTime: +r.simFallTime.toFixed(3),
     settled: r.simSummary.settled,
-    allPass: r.simSummary.allPass,
+    passedAll: r.simSummary.passedAll,
     gMax: +r.simSummary.gMax.toFixed(2),
     yMax_mm: +r.simSummary.yMax_mm.toFixed(2)
   });

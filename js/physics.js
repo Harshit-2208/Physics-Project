@@ -33,8 +33,8 @@
     kChassisNm: 25000.0,       // Chassis ground-contact penalty stiffness (25 kN/m)
     chassisDampingRatio: 0.75, // Chassis contact damping ratio (0.75)
     chassisFrictionMu: 0.60,   // Chassis-to-ground friction coefficient during tip-over
-    stickKPerKg: 4000.0,       // Stick-slip static micro-asperity stiffness (4000*m N/m; true zero-creep hold)
-    stickVelEps: 0.008,        // Stick-slip re-stick velocity threshold (8 mm/s)
+    stickKPerKg: 6000.0,       // Stick-slip static micro-asperity stiffness (6000*m N/m; tightened zero-creep hold)
+    stickVelEps: 0.004,        // Stick-slip re-stick velocity threshold (4 mm/s; minimized numerical slope creep)
     kineticMuRatio: 0.85,      // Kinetic/static Coulomb friction ratio (mu_k = 0.85 * mu_s)
     maxRegolithSinkM: 0.040,   // Maximum footpad regolith sinkage before compacted hardpan (40 mm)
     bounceClearanceM: 0.0015,  // Chosen bounce rule: all 4 legs > 1.5 mm clear of ground after touchdown
@@ -68,8 +68,8 @@
     tiltDeg: 0,
     vx0: 0.0,
     mu: 0.75,
-    // Optional realism toggles (all default OFF, preserving textbook §15.5 baseline & C2 splay-limitation check)
-    useSplaySlip: false,
+    // Outward strut splay slip is ON by default so pad friction enforces mu >= tan(theta) (C2)
+    useSplaySlip: true,
     useLegInertia: false,
     legMassFrac: 0.06,         // Per-leg lumped mass fraction (0.06 => 4*6% = 24% of total mass in legs)
     useCrushCore: false,
@@ -178,7 +178,7 @@
     let simErrorMsg = '';
 
     const inputsValid = [g, m, H, k_leg, thetaDeg, zeta, gLimit, slopeDeg, tiltDeg, vx0, mu].every(Number.isFinite) &&
-      g > 0 && m > 0 && H > 0 && k_leg > 0 && gLimit > 0 && mu >= 0 && Math.abs(slopeDeg) < 85;
+      g > 0 && m > 0 && H > 0 && k_leg > 0 && gLimit > 0 && zeta >= 0 && mu >= 0 && Math.abs(thetaDeg) < 90 && Math.abs(slopeDeg) < 85;
     if (!inputsValid) {
       simError = true;
       simErrorMsg = 'Invalid physical parameters (NaN, Infinity, or non-positive mass/gravity/stiffness).';
@@ -302,6 +302,7 @@
     const legFnPrev = [0, 0, 0, 0];
     const legPadGrounded = [false, false, false, false];
     const legPadY = [yc0 + y_foot0_L, yc0 + y_foot0_L, yc0 + y_foot0_L, yc0 + y_foot0_L];
+    const legTouchTimes = [null, null, null, null];
 
     let sMax_m = 0.0;
     let gMax = 0.0;
@@ -350,8 +351,9 @@
       const legFn = [0, 0, 0, 0];
       const legSinkNow = [legSink[0], legSink[1], legSink[2], legSink[3]];
 
-      // Dynamic rotational inertia including airborne unsprung leg pads (Feature 1)
+      // Dynamic rotational inertia & translational mass including airborne unsprung leg pads (Feature 1)
       let Iz = Iz_base;
+      let airbornePadMass = 0.0;
       let Ek_pads = 0.0;
 
       for (let i = 0; i < 4; i++) {
@@ -370,6 +372,7 @@
 
         if (rawPen > 0.0) {
           anyLegContact = true;
+          if (legTouchTimes[i] === null) legTouchTimes[i] = t;
           if (!hasTouched) {
             hasTouched = true;
             justTouched = true;
@@ -554,6 +557,7 @@
             if (useLegInertia) {
               legPadGrounded[i] = false;
               legPadY[i] = y0;
+              airbornePadMass += m_pad;
               Iz += m_pad * (rx0 * rx0 + ry0 * ry0);
               Ek_pads += 0.5 * m_pad * (vx0_pt * vx0_pt + vy0_pt * vy0_pt);
             }
@@ -623,8 +627,9 @@
           for (let i = 0; i < 4; i++) if (legPadY[i] < minYc) minYc = legPadY[i];
         }
 
-        const axNow = Fx_tot / m_sprung;
-        const ayNow = Fy_tot / m_sprung - g;
+        const mTrans = m_sprung + airbornePadMass;
+        const axNow = Fx_tot / mTrans;
+        const ayNow = Fy_tot / mTrans - g;
         const alphaNow = tau_tot / Iz;
 
         // Velocity Verlet 2nd-order velocity & trapezoidal dissipation correction
@@ -763,8 +768,38 @@
       const s_eq_mm = y_eq_mm * cosT;
       const splay = computeSplayMargin(params);
 
+      // Estimate simulated damped frequency omega_d (rad/s) for underdamped runs (zeta < 1)
+      let simOmegaD = null;
+      if (!simError && zeta < 0.999 && simData.length > 6) {
+        const postTd = simData.filter(f => f.t >= tTouchdown && f.inContact);
+        const peaks = [];
+        for (let i = 1; i < postTd.length - 1; i++) {
+          if (postTd[i].y_m > postTd[i - 1].y_m && postTd[i].y_m >= postTd[i + 1].y_m && postTd[i].y_m > 0.001) {
+            peaks.push(postTd[i].t);
+          }
+        }
+        if (peaks.length >= 2 && (peaks[1] - peaks[0]) > 0.01) {
+          simOmegaD = (2.0 * Math.PI) / (peaks[1] - peaks[0]);
+        } else if (peaks.length === 1) {
+          // Single-peak underdamped run (e.g. zeta = 0.70-0.80): infer omega_d from first-peak timing
+          // For y(0)=0, y'(0)=v0, first peak occurs at tan(wd*tp) = wd*v0 / (zeta*w0*v0 + g*(1 - 2*zeta^2))
+          const tp = peaks[0] - tTouchdown;
+          if (tp > 0.003) {
+            const wdNom = w0 * Math.sqrt(Math.max(1e-6, 1.0 - zeta * zeta));
+            const phaseEst = Math.atan2(wdNom * vTdSpeed, zeta * w0 * vTdSpeed + g);
+            if (phaseEst > 0.05) simOmegaD = phaseEst / tp;
+          }
+        }
+      }
+
+      // Dynamic tip-over momentum/drift index supplementing static alpha_max
+      const driftAngleDeg = radToDeg(Math.atan2(Math.abs(vx0), Math.max(0.25, vTdSpeed)));
+      const effDynSlopeDeg = Math.abs(slopeDeg) + Math.abs(tiltDeg) * 0.5 + driftAngleDeg * 0.65;
+      const dynMomentumRisk = effDynSlopeDeg > alpha_max;
+
       const simSummary = {
         w0,
+        simOmegaD,
         b_crit,
         k_eff,
         b_eff,
@@ -774,12 +809,17 @@
         tPeakG,
         tPeakS,
         tRebound,
+        legTouchTimes,
+        peakGFrame,
+        peakSFrame,
         yMax_mm,
         gMax,
         alpha_max,
         staticTipMarginDeg,
         maxRelTiltDeg,
         dynTipMarginDeg,
+        effDynSlopeDeg,
+        dynMomentumRisk,
         tippedDynamicallyBelowStatic,
         maxSink_mm: maxSink_m * 1000.0,
         maxPlastic_mm: maxPlastic_m * 1000.0,
@@ -867,6 +907,11 @@
       const series = [];
       const plotStride = Math.max(1, Math.floor(nFine / 220));
 
+      // NOTE on Large-Stroke Geometric Nonlinearity:
+      // The closed-form §15.5 ODE assumes constant strut angle (s ≈ y * cos(theta)).
+      // In the 4-leg simulator, strut inclination increases as the leg compresses, lowering
+      // effective vertical stiffness at large strokes (>20 mm). We document and flag this
+      // explicitly via largeStrokeNonlinear when peakStroke_mm > 20 mm.
       for (let i = 0; i <= nFine; i++) {
         const tau = i * dtA;
         const { y, Fn } = evalAt(tau);
@@ -876,13 +921,16 @@
         if (G > maxG) maxG = G;
         if (y > maxY) maxY = y;
         if (i % plotStride === 0 || i === nFine) {
-          series.push({ t: tStart + tau, s_mm: y * cosT * 1000.0, gLoad: G });
+          // Clamp brief linear-ODE tension dip (Fn < 0 without actual lift-off) cleanly at 0 mm
+          const sPlotMm = (!analyticBounce && Fn < 0) ? Math.max(0, y * cosT * 1000.0) : (y * cosT * 1000.0);
+          series.push({ t: tStart + tau, s_mm: sPlotMm, gLoad: G });
         }
       }
 
       const peakStroke_mm = maxY * cosT * 1000.0;
       const y_eq_mm = yEq * 1000.0;
       const s_eq_mm = y_eq_mm * cosT;
+      const largeStrokeNonlinear = peakStroke_mm > 20.0;
       const pctErr = (simV, anaV) => (!Number.isFinite(simV) || !Number.isFinite(anaV) || Math.abs(anaV) < 1e-9)
         ? NaN
         : ((simV - anaV) / Math.abs(anaV)) * 100.0;
@@ -896,10 +944,13 @@
         s_eq_mm,
         omega_d,
         linearTension,
+        largeStrokeNonlinear,
         bounced: analyticBounce,
         errPeakGPct: simSummary ? pctErr(simSummary.gMax, maxG) : NaN,
         errStrokePct: simSummary ? pctErr(simSummary.yMax_mm, peakStroke_mm) : NaN,
         errEqSagPct: simSummary ? pctErr(simSummary.y_eq_mm, y_eq_mm) : NaN,
+        errOmegaDPct: (simSummary && simSummary.simOmegaD != null && omega_d != null)
+          ? pctErr(simSummary.simOmegaD, omega_d) : NaN,
         series
       };
     }
@@ -941,7 +992,7 @@
           yp = e * (B - w0 * (A + B * tau));
         }
         const Fn = m * (w0 * w0 * y + 2.0 * zeta * w0 * yp);
-        if (tau > 0.002 && Fn < 0) bounced = true;
+        if (tau > 0.002 && y * cosT < -MODEL_CONSTANTS.bounceClearanceM) bounced = true;
         const G = Math.max(0, Fn) / (m * 9.81);
         if (G > maxG) maxG = G;
         if (y > maxY) maxY = y;

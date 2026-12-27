@@ -2,32 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
 const { chromium } = require('playwright');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml'
-};
-
-function startServer(rootDir) {
-  return new Promise(resolve => {
-    const srv = http.createServer((req, res) => {
-      const p = (req.url || '/').split('?')[0];
-      const fp = path.join(rootDir, p === '/' ? 'index.html' : p);
-      if (!fp.startsWith(rootDir) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
-        res.writeHead(404); res.end('Not found'); return;
-      }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
-      fs.createReadStream(fp).pipe(res);
-    });
-    srv.listen(0, '127.0.0.1', () => resolve({ srv, port: srv.address().port }));
-  });
-}
 
 async function main() {
   const rootDir = path.resolve(__dirname, '..');

@@ -55,19 +55,20 @@ for (const tc of BASELINE) {
   console.log(`[2] Crushable Honeycomb (60 N/leg): peakG=${rCrush.simSummary.gMax.toFixed(2)} G, stroke=${rCrush.simSummary.yMax_mm.toFixed(1)} mm, W_p=${last.Ed_plastic.toFixed(2)} J, E_visc=${last.Ed_visc.toFixed(2)} J, E-closure=${rCrush.simSummary.energyClosurePct.toFixed(2)}%`);
 }
 
-// 4. C2/F8: Level drop with mu = 0 gives identical results to mu = 0.75 (splay limitation documented),
-// while optional useSplaySlip: true activates outward splay softening
+// 4. C2: Footpad splay friction enforces mu >= tan(theta) by default:
+// mu = 0.75 >= tan(35°) = 0.70 holds without splay slip; mu < tan(35°) triggers outward splay slip
 {
   const rOk = P.computePhysics(Object.assign({}, P.DEFAULT_PARAMS, { mu: 0.75 }));
+  const rSlip = P.computePhysics(Object.assign({}, P.DEFAULT_PARAMS, { mu: 0.50 }));
   const rZero = P.computePhysics(Object.assign({}, P.DEFAULT_PARAMS, { mu: 0.0 }));
-  assert.strictEqual(rZero.simSummary.gMax.toFixed(4), rOk.simSummary.gMax.toFixed(4), 'Default mu=0 level drop must match mu=0.75 (C2 splay limitation)');
-  assert.strictEqual(rZero.simSummary.yMax_mm.toFixed(4), rOk.simSummary.yMax_mm.toFixed(4), 'Default mu=0 level stroke must match mu=0.75');
   assert.strictEqual(rOk.simSummary.splay.pass, true, 'mu=0.75 at 35 deg must pass splay margin');
-  assert.strictEqual(rZero.simSummary.splay.pass, false, 'mu=0.00 at 35 deg must fail splay margin');
-
-  const rSlip = P.computePhysics(Object.assign({}, P.DEFAULT_PARAMS, { mu: 0.50, useSplaySlip: true }));
-  assert.strictEqual(rSlip.simSummary.splaySlipped, true, 'Optional useSplaySlip with mu=0.50 < tan 35° must slip');
-  console.log(`[3] Splay Check (C2/F8): default mu=0 matches mu=0.75 (${rZero.simSummary.gMax.toFixed(2)} G); splay margin mu=0.75 (+${rOk.simSummary.splay.activeMargin.toFixed(2)}) vs mu=0.00 (${rZero.simSummary.splay.activeMargin.toFixed(2)}); opt-in slip=${rSlip.simSummary.gMax.toFixed(2)} G`);
+  assert.strictEqual(rOk.simSummary.splaySlipped, false, 'mu=0.75 >= tan 35° must not splay slip');
+  assert.strictEqual(rSlip.simSummary.splay.pass, false, 'mu=0.50 at 35 deg must fail splay margin');
+  assert.strictEqual(rSlip.simSummary.splaySlipped, true, 'mu=0.50 < tan 35° must trigger outward splay slip');
+  assert.strictEqual(rZero.simSummary.splaySlipped, true, 'mu=0.00 < tan 35° must trigger outward splay slip');
+  assert(rSlip.simSummary.gMax < rOk.simSummary.gMax, 'Outward splay slip should soften vertical peak load');
+  assert(rSlip.simSummary.energyClosurePct < 2.0, `Splay-slip energy closure ${rSlip.simSummary.energyClosurePct.toFixed(2)}% >= 2%`);
+  console.log(`[3] Splay Check (C2): mu=0.75 holds (${rOk.simSummary.gMax.toFixed(2)} G, margin +${rOk.simSummary.splay.activeMargin.toFixed(2)}); mu=0.50 slips (${rSlip.simSummary.gMax.toFixed(2)} G, E-closure=${rSlip.simSummary.energyClosurePct.toFixed(2)}%)`);
 }
 
 // 5. Feature 4: True static stick-slip friction (zero downhill creep on stable 20° slope)

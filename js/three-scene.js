@@ -36,7 +36,7 @@
   let contextLost = false;
 
   let _vTop, _vLowL, _vLowR, _vFoot, _vFootHub, _vStrut, _vStrutDir, _vTmpA, _vTmpB, _vMid, _up, _quat, _quatStrut;
-  let _vNormDir, _vTanDir, _cCyan, _cAmber, _cRed, _cTmp, _eTmp, _invCamQ, _axVec;
+  let _vNormDir, _vTanDir, _cCyan, _cAmber, _cRed, _cTmp, _eTmp, _invCamQ, _axVec, _ndcTmp;
   let threeReady = false;
 
   // =========================================================================
@@ -122,6 +122,31 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, 128, 33);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function createLegBadgeTexture(label) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 96;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 128, 96);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.94)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(10, 10, 108, 76, 16);
+      else ctx.rect(10, 10, 108, 76);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 46px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 64, 50);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
@@ -396,21 +421,22 @@
     gridHelper.material.transparent = true;
     terrainGroup.add(gridHelper);
 
-    // Subtle 100 mm scale bar markers along the front of the pad (z = 4.6)
+    // Subtle 100 mm scale bar markers placed cleanly off to the open right-rear ground area
+    // so it never collides with leg L4's wireframe or the bottom-left HUD
     scaleMarkersGroup = new THREE.Group();
     const tickMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 });
     const barMesh = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.008, 0.03), tickMat);
-    barMesh.position.set(0.0, 0.012, 4.6);
+    barMesh.position.set(3.8, 0.012, -5.2);
     scaleMarkersGroup.add(barMesh);
     for (let mIdx = 0; mIdx <= 3; mIdx++) {
       const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.01, 0.16), tickMat);
-      tick.position.set(-1.5 + mIdx * 1.0, 0.013, 4.6);
+      tick.position.set(2.3 + mIdx * 1.0, 0.013, -5.2);
       scaleMarkersGroup.add(tick);
     }
-    const scaleLblTex = createTextSpriteTexture('100 mm / grid', '#94a3b8');
-    const scaleLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: scaleLblTex, transparent: true, opacity: 0.72, depthWrite: false }));
-    scaleLbl.scale.set(1.35, 0.34, 1);
-    scaleLbl.position.set(0.0, 0.24, 4.85);
+    const scaleLblTex = createTextSpriteTexture('100 mm / grid', '#cbd5e1');
+    const scaleLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: scaleLblTex, transparent: true, opacity: 0.78, depthWrite: false }));
+    scaleLbl.scale.set(1.45, 0.36, 1);
+    scaleLbl.position.set(3.8, 0.28, -5.45);
     scaleMarkersGroup.add(scaleLbl);
     terrainGroup.add(scaleMarkersGroup);
 
@@ -693,8 +719,14 @@
       lowClevisR.rotation.y = -phiR;
       chassisGroup.add(lowClevisR);
 
-      const barrel = new THREE.Mesh(barrelGeo, darkMetalMat);
-      barrel.castShadow = true;
+      const barrel = new THREE.Group();
+      const barrelTube = new THREE.Mesh(barrelGeo, darkMetalMat);
+      barrelTube.castShadow = true;
+      barrel.add(barrelTube);
+      // Upper spring seat flange coaxially mounted on the barrel near the clevis
+      const seatFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.045, 16), plateMat);
+      seatFlange.position.y = -0.44;
+      barrel.add(seatFlange);
       landerRoot.add(barrel);
 
       const piston = new THREE.Mesh(pistonGeo, chromeMat);
@@ -746,10 +778,11 @@
       landerRoot.add(arrFt);
       forceArrowsFt.push(arrFt);
 
-      // D2: 3D Leg number label (1..4) & per-leg stroke gauge bar (green -> amber -> red toward 50 mm stop)
-      const lblTex = createTextSpriteTexture(`L${i + 1}`, '#e2e8f0');
-      const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true, opacity: 0.85, depthWrite: false }));
-      lblSprite.scale.set(0.46, 0.22, 1);
+      // D2: High-contrast 3D Leg number badge (L1..L4) & per-leg stroke gauge bar
+      const lblTex = createLegBadgeTexture(`L${i + 1}`);
+      const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true, opacity: 0.96, depthTest: false, depthWrite: false }));
+      lblSprite.scale.set(0.56, 0.42, 1);
+      lblSprite.renderOrder = 8;
       landerRoot.add(lblSprite);
       legLabels.push(lblSprite);
 
@@ -822,6 +855,7 @@
     _eTmp = new THREE.Color();
     _invCamQ = new THREE.Quaternion();
     _axVec = new THREE.Vector3();
+    _ndcTmp = new THREE.Vector3();
 
     axisTriadCanvas = document.getElementById('vpAxisTriad');
 
@@ -833,7 +867,7 @@
     scene.fog = new THREE.FogExp2(0x16243a, 0.022);
 
     camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 320);
-    camera.position.set(6.6, 4.7, 7.0);
+    camera.position.set(8.6, 5.5, 9.2);
 
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     renderer.setSize(w, h);
@@ -880,7 +914,7 @@
       controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.06;
-      controls.target.set(0, 1.9, 0);
+      controls.target.set(0, 1.85, 0);
       controls.maxPolarAngle = Math.PI / 2 + 0.35;
       controls.minDistance = 2.0;
       controls.maxDistance = 36.0;
@@ -947,7 +981,7 @@
     dropRulerSprite.material.opacity = 0.85 * fade;
   }
 
-  function updateLanderPose(frame, params, simFallTime, simError) {
+  function updateLanderPose(frame, params, simFallTime, simError, legTouchTimes) {
     if (!threeReady || !frame) return;
     const theta = P.degToRad(params.thetaDeg);
     const slope = P.degToRad(params.slopeDeg);
@@ -1031,9 +1065,9 @@
       leg.piston.position.copy(_vTmpA);
       leg.piston.quaternion.copy(_quatStrut);
 
-      // 1. Concentric helical coil spring locked strictly along exact strut axis (_quatStrut)
-      const springStart = 0.22;
-      const springEnd = Math.max(springStart + 0.16, currLen - 0.45);
+      // 1. Concentric helical coil spring seated coaxially from upper barrel flange (0.14) to lower collar (currLen - 0.42)
+      const springStart = 0.14;
+      const springEnd = Math.max(springStart + 0.16, currLen - 0.42);
       const springLen = springEnd - springStart;
       _vMid.copy(_vTop).addScaledVector(_vStrutDir, (springStart + springEnd) * 0.5);
       leg.spring.position.copy(_vMid);
@@ -1117,10 +1151,15 @@
       const shScale = 0.78 + (1.0 - hFade) * 0.95;
       shadow.scale.set(shScale, shScale, 1);
 
-      // D2: Per-leg label & stroke gauge (green -> amber -> red toward 50 mm stop)
+      // D2: Per-leg label (hidden if clipped near viewport edges) & stroke gauge (green -> amber -> red toward 50 mm stop)
       if (legLabels[i]) {
-        legLabels[i].visible = showLegLabels;
-        legLabels[i].position.set(_vFoot.x + cosPhi * 0.38, _vFoot.y + 0.42, _vFoot.z + sinPhi * 0.38);
+        legLabels[i].position.set(_vFoot.x + cosPhi * 0.34, _vFoot.y + 0.40, _vFoot.z + sinPhi * 0.34);
+        let inFrame = true;
+        if (camera && _ndcTmp) {
+          _ndcTmp.copy(legLabels[i].position).project(camera);
+          inFrame = Math.abs(_ndcTmp.x) <= 0.88 && Math.abs(_ndcTmp.y) <= 0.86 && _ndcTmp.z >= -1 && _ndcTmp.z <= 1;
+        }
+        legLabels[i].visible = showLegLabels && inFrame;
       }
       if (strokeGauges[i]) {
         const gGrp = strokeGauges[i];
@@ -1172,11 +1211,15 @@
         arrFt.visible = false;
       }
 
-      // 2c. Scrub-safe expanding touchdown ripple ring & subtle dust puff burst
+      // 2c. Scrub-safe per-leg expanding touchdown ripple ring & subtle dust puff burst
+      const hasLegTimes = Array.isArray(legTouchTimes);
+      const dtImpactLeg = hasLegTimes
+        ? (legTouchTimes[i] != null ? frame.t - legTouchTimes[i] : -1)
+        : dtImpact;
       const ripple = rippleRings[i];
       ripple.position.set(sLocalX, 0.022, fzL);
-      if (!simError && dtImpact >= 0 && dtImpact <= 0.38) {
-        const u = dtImpact / 0.38;
+      if (!simError && dtImpactLeg >= 0 && dtImpactLeg <= 0.38) {
+        const u = dtImpactLeg / 0.38;
         const scR = 0.9 + u * 2.2 * vImpScale;
         ripple.scale.set(scR, scR, 1);
         ripple.material.opacity = (1.0 - u) * (1.0 - u) * 0.65;
@@ -1187,8 +1230,8 @@
       const puffGrp = dustPuffGroups[i];
       puffGrp.position.set(sLocalX, 0.03, fzL);
       const puffs = puffGrp.userData.puffs;
-      if (!simError && dtImpact >= 0 && dtImpact <= 0.48) {
-        const u = dtImpact / 0.48;
+      if (!simError && dtImpactLeg >= 0 && dtImpactLeg <= 0.48) {
+        const u = dtImpactLeg / 0.48;
         const ease = 1.0 - Math.pow(1.0 - u, 2.2);
         const op = Math.sin(u * Math.PI) * 0.42 * Math.min(1.2, vImpScale);
         for (let p = 0; p < puffs.length; p++) {
@@ -1360,8 +1403,8 @@
     if (!controls || !camera) return;
     let toPos, toTgt;
     if (preset === 'iso') {
-      toPos = new THREE.Vector3(6.6, 4.7, 7.0);
-      toTgt = new THREE.Vector3(0, 1.9, 0);
+      toPos = new THREE.Vector3(8.6, 5.5, 9.2);
+      toTgt = new THREE.Vector3(0, 1.85, 0);
     } else if (preset === 'side') {
       toPos = new THREE.Vector3(0.0, 1.8, 8.2);
       toTgt = new THREE.Vector3(0, 1.3, 0);
@@ -1428,7 +1471,7 @@
   function recordWebM(durationMs, onDone) {
     if (!renderer || typeof renderer.domElement.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
       if (onDone) onDone(null, 'WebM capture not supported in this browser.');
-      return;
+      return false;
     }
     try {
       const stream = renderer.domElement.captureStream(30);
@@ -1442,8 +1485,10 @@
       };
       rec.start();
       setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, durationMs || 2500);
+      return true;
     } catch (err) {
       if (onDone) onDone(null, err.message);
+      return false;
     }
   }
 

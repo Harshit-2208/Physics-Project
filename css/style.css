@@ -49,6 +49,11 @@ li {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+/* Preserve lowercase Greek/math symbols inside uppercase headers even if Tailwind CDN is unavailable */
+.normal-case {
+  text-transform: none;
+}
+
 /* Accessible focus outlines */
 :where(button, input, select, summary, a, [tabindex="0"]):focus-visible {
   outline: 2px solid #38bdf8;
@@ -275,6 +280,40 @@ dialog#readmeDialog::backdrop {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Balanced bottom criteria cards grid */
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 0.4rem;
+}
+
+.crit-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.15rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.5rem;
+  border-width: 1px;
+  min-width: 0;
+}
+
+.crit-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.crit-card-val {
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.25;
 }
 
 

@@ -46,6 +46,16 @@
     { id: 'sl-mu',    valId: 'val-mu',    key: 'mu',       fmt: v => `${v.toFixed(2)}` }
   ];
 
+  const cleanZero = (v, d = 1) => {
+    const eps = Math.pow(10, -d) / 2;
+    return (Math.abs(v) < eps ? 0 : v).toFixed(d);
+  };
+  const cleanSignedZero = (v, d = 1) => {
+    const eps = Math.pow(10, -d) / 2;
+    const n = Math.abs(v) < eps ? 0 : v;
+    return `${n > 0 ? '+' : ''}${n.toFixed(d)}`;
+  };
+
   // =========================================================================
   // 2. SIMULATION DRIVER & FRAME SAMPLING
   // =========================================================================
@@ -77,9 +87,10 @@
     updateValidationUI();
     updateCrushUI();
     updateScalingHelperUI();
-    // Only compute heavy multi-run panels when expanded (recomputed automatically on toggle)
-    if (document.getElementById('secPresetOverlay')?.open) updatePresetOverlayUI();
+    // Always populate Preset Overlay table so all 3 rows are ready; redraw canvases when expanded
+    updatePresetOverlayUI();
     if (document.getElementById('secDesignMode')?.open) updateDesignModeUI();
+    if (explainActive) applyExplainStep(explainStepIdx, true);
   }
 
   function sampleFrameAtTime(t) {
@@ -103,15 +114,16 @@
     const el = document.getElementById(id);
     if (!el) return;
     if (titleText) el.title = titleText;
+    const extraCls = id === 'crit-splay' ? ' cursor-help' : '';
     if (ok) {
-      el.className = 'px-2.5 py-1.5 rounded-lg border bg-emerald-950/25 border-emerald-500/35 flex items-center justify-between gap-1';
-      el.innerHTML = `<span class="text-slate-400">${label}</span><span class="font-semibold text-emerald-300">✓ ${valueText}</span>`;
+      el.className = `crit-card bg-emerald-950/25 border-emerald-500/35${extraCls}`;
+      el.innerHTML = `<div class="crit-card-head"><span class="text-slate-400 truncate">${label}</span><span class="text-emerald-300 font-bold shrink-0" aria-hidden="true">✓</span></div><div class="crit-card-val text-emerald-300">${valueText}</div>`;
     } else if (isWarning) {
-      el.className = 'px-2.5 py-1.5 rounded-lg border bg-amber-950/35 border-amber-500/45 flex items-center justify-between gap-1';
-      el.innerHTML = `<span class="text-slate-300">${label}</span><span class="font-semibold text-amber-300">⚠ ${valueText}</span>`;
+      el.className = `crit-card bg-amber-950/35 border-amber-500/45${extraCls}`;
+      el.innerHTML = `<div class="crit-card-head"><span class="text-slate-300 truncate">${label}</span><span class="text-amber-300 font-bold shrink-0" aria-hidden="true">⚠</span></div><div class="crit-card-val text-amber-300">${valueText}</div>`;
     } else {
-      el.className = 'px-2.5 py-1.5 rounded-lg border bg-rose-950/35 border-rose-500/45 flex items-center justify-between gap-1';
-      el.innerHTML = `<span class="text-slate-300">${label}</span><span class="font-semibold text-rose-300">✕ ${valueText}</span>`;
+      el.className = `crit-card bg-rose-950/35 border-rose-500/45${extraCls}`;
+      el.innerHTML = `<div class="crit-card-head"><span class="text-slate-300 truncate">${label}</span><span class="text-rose-300 font-bold shrink-0" aria-hidden="true">✕</span></div><div class="crit-card-val text-rose-300">${valueText}</div>`;
     }
   }
 
@@ -131,7 +143,7 @@
 
     const errBanner = document.getElementById('simErrorBanner');
     const badge = document.getElementById('statusBadge');
-    const baseCls = 'vp-badge pointer-events-auto px-3 py-1 rounded-full text-xs font-bold tracking-wide border backdrop-blur-md ';
+    const baseCls = 'vp-badge vp-hide-poster pointer-events-auto px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide border backdrop-blur-md ';
     if (s.simError) {
       badge.textContent = '✕ SIMULATION ERROR';
       badge.className = baseCls + 'bg-rose-950/95 border-rose-400 text-rose-100';
@@ -198,6 +210,30 @@
       errBanner.textContent = '';
     }
 
+    // Edge-case validation warnings (near-zero damping or 50 mm end-stop bottoming)
+    const warnBanner = document.getElementById('simWarningBanner');
+    if (warnBanner) {
+      const warns = [];
+      if (params.zeta <= 0.05) {
+        warns.push(`Near-zero damping (ζ = ${params.zeta.toFixed(2)}): expect sustained oscillation and repeated rebounds.`);
+      }
+      if (s.strokeFail) {
+        warns.push(`50 mm mechanical end stop engaged (k_stop = 80 kN/m, peak ${s.yMax_mm.toFixed(1)} mm) — increase k_leg or reduce drop height/mass.`);
+      } else if (s.y_eq_mm > 40.0) {
+        warns.push(`Low stiffness k_leg (${params.k_leg} N/m): static sag y_eq = ${s.y_eq_mm.toFixed(1)} mm is close to the 50 mm end stop.`);
+      }
+      if (s.splaySlipped) {
+        warns.push(`Outward footpad splay slip active (μ = ${params.mu.toFixed(2)} < tan(θ+|α|) = ${s.splay.tanEff.toFixed(2)}).`);
+      }
+      if (warns.length > 0) {
+        warnBanner.hidden = false;
+        warnBanner.textContent = `⚠ ${warns.join(' • ')}`;
+      } else {
+        warnBanner.hidden = true;
+        warnBanner.textContent = '';
+      }
+    }
+
     document.getElementById('tel-w0').textContent = `${s.w0.toFixed(1)} rad/s`;
     document.getElementById('tel-bcrit').textContent = `${s.b_crit.toFixed(1)} N·s/m`;
     document.getElementById('tel-ymax').textContent = `${s.yMax_mm.toFixed(1)} mm`;
@@ -226,28 +262,31 @@
       if (s.tippedDynamicallyBelowStatic) {
         dynTipEl.className = 'text-[10px] font-mono-tech text-rose-300 font-semibold leading-tight mt-0.5';
         dynTipEl.textContent = `⚠ Dynamic tip-over (α < α_max! max ${s.maxRelTiltDeg.toFixed(0)}°)`;
+      } else if (s.dynMomentumRisk) {
+        dynTipEl.className = 'text-[10px] font-mono-tech text-amber-300 font-semibold leading-tight mt-0.5';
+        dynTipEl.textContent = `⚠ High drift/momentum risk (eff ${s.effDynSlopeDeg.toFixed(1)}° > α_max) • max |φ−α|: ${s.maxRelTiltDeg.toFixed(1)}°`;
       } else {
         dynTipEl.className = 'text-[10px] font-mono-tech text-sky-300 leading-tight mt-0.5';
         dynTipEl.textContent = `Dyn max |φ−α|: ${s.maxRelTiltDeg.toFixed(1)}° (margin ${s.dynTipMarginDeg >= 0 ? '+' : ''}${s.dynTipMarginDeg.toFixed(1)}°)`;
       }
     }
     if (margin < 0) {
-      cardAlpha.className = 'bg-rose-950/40 border border-rose-500/60 rounded-xl p-3 col-span-2 sm:col-span-1 transition-colors';
+      cardAlpha.className = 'bg-rose-950/40 border border-rose-500/60 rounded-xl p-2.5 col-span-2 transition-colors';
       marginEl.className = 'text-[11px] font-mono-tech text-rose-300 mt-0.5';
       marginEl.textContent = `✕ Static ${margin.toFixed(1)}° (${params.slopeDeg}° slope)`;
       noteEl.textContent = 'Static check failed: slope exceeds α_max';
     } else if (s.tippedOver) {
-      cardAlpha.className = 'bg-rose-950/40 border border-rose-500/60 rounded-xl p-3 col-span-2 sm:col-span-1 transition-colors';
+      cardAlpha.className = 'bg-rose-950/40 border border-rose-500/60 rounded-xl p-2.5 col-span-2 transition-colors';
       marginEl.className = 'text-[11px] font-mono-tech text-amber-300 mt-0.5';
       marginEl.textContent = `Static ${signStr}${margin.toFixed(1)}° (${params.slopeDeg}° slope)`;
       noteEl.textContent = 'Tipped dynamically from impact / drift!';
     } else if (margin < 10) {
-      cardAlpha.className = 'bg-amber-950/30 border border-amber-500/50 rounded-xl p-3 col-span-2 sm:col-span-1 transition-colors';
+      cardAlpha.className = 'bg-amber-950/30 border border-amber-500/50 rounded-xl p-2.5 col-span-2 transition-colors';
       marginEl.className = 'text-[11px] font-mono-tech text-amber-300 mt-0.5';
       marginEl.textContent = `⚠ Static ${signStr}${margin.toFixed(1)}° (${params.slopeDeg}° slope)`;
       noteEl.textContent = 'Static α_max + live dynamic pitch check';
     } else {
-      cardAlpha.className = 'bg-slate-900/80 border border-slate-800 rounded-xl p-3 col-span-2 sm:col-span-1 transition-colors';
+      cardAlpha.className = 'bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 col-span-2 transition-colors';
       marginEl.className = 'text-[11px] font-mono-tech text-emerald-300 mt-0.5';
       marginEl.textContent = `Static ${signStr}${margin.toFixed(1)}° (${params.slopeDeg}° slope)`;
       noteEl.textContent = 'Static α_max + live dynamic pitch check';
@@ -273,10 +312,10 @@
       telG.className = 'text-base sm:text-lg font-bold font-mono-tech text-amber-400 mt-0.5';
     }
 
-    // 5-Pill Safety & Informational Criteria Strip (includes Splay Margin & magic-number tooltips)
+    // 5-Pill Safety & Informational Criteria Strip (standardized precision: 1 dec mm, 2 dec G)
     setCritPill('crit-stroke', 'Stroke', !s.strokeFail, `${s.yMax_mm.toFixed(1)}/${P.MAX_STROKE_MM} mm`, false,
       'Axial strut stroke limit 50 mm; stiff mechanical end stop (k_stop = 80 kN/m, damping ratio 0.65) engages past 50 mm.');
-    setCritPill('crit-gload', 'Load Factor', !s.gFail, `${s.gMax.toFixed(1)}/${params.gLimit.toFixed(1)} G`, false,
+    setCritPill('crit-gload', 'Load Factor', !s.gFail, `${s.gMax.toFixed(2)}/${params.gLimit.toFixed(1)} G`, false,
       'Total ground-reaction force divided by m·9.81 (includes 1 G static weight at rest and ground friction).');
     setCritPill('crit-bounce', 'Bounce', !s.bounced, s.bounced ? 'Bounced' : 'None', true,
       'Chosen threshold (not a physical limit): all 4 legs > 1.5 mm clear of the ground after initial contact.');
@@ -288,7 +327,7 @@
     const spFormula = sp.hasSlope
       ? `μ − tan(θ+α) = ${params.mu.toFixed(2)} − ${sp.tanEff.toFixed(2)} = ${spSign}${sp.activeMargin.toFixed(2)}`
       : `μ − tan(θ) = ${params.mu.toFixed(2)} − ${sp.tanTheta.toFixed(2)} = ${spSign}${sp.activeMargin.toFixed(2)}`;
-    const spTip = `Informational splay-friction check: splayed strut exerts F_axial·sin(θ), requiring μ ≥ tan(θ) on level ground (or μ ≥ tan(θ+|α|) on slope). Current: ${spFormula}. In default §15.5 mode, pad friction resists lateral velocity only and does not carry this outward splay component (so μ = 0 matches μ = 0.75 on level drops).`;
+    const spTip = `Footpad splay-friction check: splayed strut exerts F_axial·sin(θ), requiring μ ≥ tan(θ) on level ground (or μ ≥ tan(θ+|α|) on slope). Current: ${spFormula}. Pad friction enforces this outward splay threshold.`;
     setCritPill('crit-splay', 'Splay μ', sp.pass, `${spSign}${sp.activeMargin.toFixed(2)}`, true, spTip);
 
     if (s.tippedOver) {
@@ -298,10 +337,10 @@
       badge.textContent = `✕ BOTTOMED OUT & > ${params.gLimit.toFixed(1)} G`;
       badge.className = baseCls + 'bg-rose-950/90 border-rose-500/70 text-rose-200';
     } else if (s.strokeFail) {
-      badge.textContent = `✕ BOTTOMED OUT (${s.yMax_mm.toFixed(0)} > 50 mm)`;
+      badge.textContent = `✕ BOTTOMED OUT (${s.yMax_mm.toFixed(1)} > 50 mm)`;
       badge.className = baseCls + 'bg-rose-950/90 border-rose-500/70 text-rose-200';
     } else if (s.gFail) {
-      badge.textContent = `✕ LOAD LIMIT EXCEEDED (${s.gMax.toFixed(1)} > ${params.gLimit.toFixed(1)} G)`;
+      badge.textContent = `✕ LOAD LIMIT EXCEEDED (${s.gMax.toFixed(2)} > ${params.gLimit.toFixed(1)} G)`;
       badge.className = baseCls + 'bg-rose-950/90 border-rose-500/70 text-rose-200';
     } else if (s.bounced) {
       badge.textContent = '⚠ BOUNCED — UNDERDAMPED';
@@ -410,6 +449,12 @@
 
     const fmtPct = v => Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : '—';
     const wdText = a.omega_d !== null ? `${a.omega_d.toFixed(2)} rad/s` : 'N/A (ζ ≥ 1)';
+    const simWdText = (a.omega_d !== null && s.simOmegaD != null)
+      ? `${s.simOmegaD.toFixed(2)} rad/s`
+      : 'N/A (ζ ≥ 1)';
+    const wdErrText = (a.omega_d !== null && Number.isFinite(a.errOmegaDPct))
+      ? fmtPct(a.errOmegaDPct)
+      : '—';
     const bounceAnaTxt = a.bounced
       ? 'Yes'
       : (a.linearTension ? 'No (brief F<0 clamped)' : 'No');
@@ -423,21 +468,21 @@
       </tr>
       <tr class="border-b border-slate-800/80">
         <td class="py-1.5 pr-2 text-slate-300">Peak Axial Stroke [mm]</td>
-        <td class="py-1.5 px-2 font-mono-tech text-sky-300">${a.peakStroke_mm.toFixed(2)} mm</td>
-        <td class="py-1.5 px-2 font-mono-tech text-emerald-300">${s.yMax_mm.toFixed(2)} mm</td>
+        <td class="py-1.5 px-2 font-mono-tech text-sky-300">${a.peakStroke_mm.toFixed(1)} mm</td>
+        <td class="py-1.5 px-2 font-mono-tech text-emerald-300">${s.yMax_mm.toFixed(1)} mm</td>
         <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${fmtPct(a.errStrokePct)}</td>
       </tr>
       <tr class="border-b border-slate-800/80">
         <td class="py-1.5 pr-2 text-slate-300">Equilibrium Sag y_eq (axial s_eq)</td>
-        <td class="py-1.5 px-2 font-mono-tech text-sky-300">${a.y_eq_mm.toFixed(2)} (${a.s_eq_mm.toFixed(2)}) mm</td>
-        <td class="py-1.5 px-2 font-mono-tech text-slate-200">${s.y_eq_mm.toFixed(2)} (${s.s_eq_mm.toFixed(2)}) mm</td>
+        <td class="py-1.5 px-2 font-mono-tech text-sky-300">${a.y_eq_mm.toFixed(1)} (${a.s_eq_mm.toFixed(1)}) mm</td>
+        <td class="py-1.5 px-2 font-mono-tech text-slate-200">${s.y_eq_mm.toFixed(1)} (${s.s_eq_mm.toFixed(1)}) mm</td>
         <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${fmtPct(a.errEqSagPct)}</td>
       </tr>
       <tr class="border-b border-slate-800/80">
         <td class="py-1.5 pr-2 text-slate-300">Damped Frequency ω_d (ζ &lt; 1)</td>
         <td class="py-1.5 px-2 font-mono-tech text-sky-300">${wdText}</td>
-        <td class="py-1.5 px-2 font-mono-tech text-slate-400">ω₀ = ${s.w0.toFixed(2)} rad/s</td>
-        <td class="py-1.5 pl-2 font-mono-tech text-slate-400">—</td>
+        <td class="py-1.5 px-2 font-mono-tech text-slate-200">${simWdText}</td>
+        <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${wdErrText}</td>
       </tr>
       <tr>
         <td class="py-1.5 pr-2 text-slate-300">Bounce / Lift-Off</td>
@@ -799,7 +844,7 @@
         const dx0 = comX + 18, dy0 = comY - 6;
         const dy1 = Math.max(42, Math.min(h - 36, dy0 + dir * lenFd));
         drawArrow2D(ctx, dx0, dy0, dx0, dy1, pal.Fc, 2.5);
-        drawFbdLabel(ctx, `F_c = b·ṡ = ${Fd >= 0 ? '+' : ''}${Fd.toFixed(1)} N`, dx0 + 8, dy1, pal.Fc, 'left', bounds, isLight);
+        drawFbdLabel(ctx, `F_c = b·s′ = ${cleanSignedZero(Fd, 1)} N`, dx0 + 8, dy1, pal.Fc, 'left', bounds, isLight);
       }
       // Friction f
       if (frame.inContact && Math.abs(Ft) > 0.05) {
@@ -866,7 +911,7 @@
         drawFbdLabel(ctx, `N_1 = ${Ni.toFixed(1)} N (F_k=${Fk_leg.toFixed(1)})`, footX + 12, footY - lenNi * 0.7, pal.N, 'left', bounds, isLight);
       }
       if (Math.abs(Fc_leg) > 0.05) {
-        drawFbdLabel(ctx, `F_c,1 = ${Fc_leg >= 0 ? '+' : ''}${Fc_leg.toFixed(1)} N`, w - 16, 54, pal.Fc, 'right', bounds, isLight);
+        drawFbdLabel(ctx, `F_c,1 = ${cleanSignedZero(Fc_leg, 1)} N`, w - 16, 54, pal.Fc, 'right', bounds, isLight);
       }
       if (Math.abs(fi) > 0.02) {
         const sgn = fi >= 0 ? 1 : -1;
@@ -903,10 +948,12 @@
         drawArrow2D(ctx, px0, py0 + 8 + lenNi * 0.65, px0, py0 + 8, pal.N, 2.8);
         drawFbdLabel(ctx, `N_1 = ${Ni.toFixed(1)} N`, px0 + 12, py0 + 24, pal.N, 'left', bounds, isLight);
       }
-      // Friction f_i
+      // Friction f_i (direction follows actual sign of f_i; enforces outward splay mu >= tan(theta))
+      const fSgn = Math.abs(fi) >= 0.05 ? (fi >= 0 ? 1 : -1) : -1;
       const lenFi = Math.max(fi !== 0 ? scaleArrow(fi) : 0, 26);
-      drawArrow2D(ctx, px0, py0 + 8, px0 - lenFi, py0 + 8, pal.f, 2.6, Math.abs(fi) < 0.05);
-      drawFbdLabel(ctx, `f_1 = ${Math.abs(fi).toFixed(1)} N (C2: no splay load)`, px0 - lenFi - 4, py0 + 24, pal.f, 'right', bounds, isLight);
+      drawArrow2D(ctx, px0, py0 + 8, px0 + fSgn * lenFi, py0 + 8, pal.f, 2.6, Math.abs(fi) < 0.05);
+      const splayStatusTxt = simSummary && simSummary.splaySlipped ? 'SPLAY SLIP!' : 'μ ≥ tanθ OK';
+      drawFbdLabel(ctx, `f_1 = ${cleanZero(Math.abs(fi), 1)} N (${splayStatusTxt})`, px0 + fSgn * (lenFi + 4), py0 + 24, pal.f, fSgn > 0 ? 'left' : 'right', bounds, isLight);
     }
   }
 
@@ -924,6 +971,7 @@
     const Fn = FnLegs + Fch;
     const slope = P.degToRad(params.slopeDeg);
     const cosS = Math.cos(slope);
+    const sinS = Math.sin(slope);
 
     const isSettledEq = Boolean(
       simSummary && !simSummary.tippedOver && !frame.chassisHit &&
@@ -943,13 +991,16 @@
     if (elMg) elMg.textContent = `${W.toFixed(1)} N`;
     if (elFs) elFs.textContent = Fstop > 0.1 ? `${Fs.toFixed(1)} N (+Stop)` : `${Fs.toFixed(1)} N`;
     if (elFn) elFn.textContent = Fch > 0.1 ? `N = ${Fn.toFixed(1)} N (+Hull)` : `N = ${Fn.toFixed(1)} N`;
-    if (elFd) elFd.textContent = `${Fd >= 0 ? '+' : ''}${Fd.toFixed(1)} N`;
-    if (elFt) elFt.textContent = `${Math.abs(Ft).toFixed(1)} N${Math.abs(Ft) > 0.05 ? (Ft < 0 ? ' (←)' : ' (→)') : ''}`;
+    if (elFd) elFd.textContent = `${cleanSignedZero(Fd, 1)} N`;
+    if (elFt) elFt.textContent = `${cleanZero(Math.abs(Ft), 1)} N${Math.abs(Ft) > 0.05 ? (Ft < 0 ? ' (←)' : ' (→)') : ''}`;
 
-    const FnetY = Fn * cosS - W;
+    const FnetY = Fn * cosS - Ft * sinS - W;
     const ay = FnetY / params.m;
     if (eqBar) {
-      eqBar.textContent = `ΣF_y = N (${Fn.toFixed(1)} N) − mg (${W.toFixed(1)} N) = m·a_y = ${FnetY >= 0 ? '+' : ''}${FnetY.toFixed(1)} N  (a_y = ${ay >= 0 ? '+' : ''}${ay.toFixed(2)} m/s², LF = ${frame.gLoad.toFixed(2)} G)`;
+      const slopeTerm = Math.abs(params.slopeDeg) > 0.01
+        ? `N·cosα (${(Fn * cosS).toFixed(1)} N) − f·sinα (${(Ft * sinS).toFixed(1)} N)`
+        : `N (${Fn.toFixed(1)} N)`;
+      eqBar.textContent = `ΣF_y = ${slopeTerm} − mg (${W.toFixed(1)} N) = m·a_y = ${cleanSignedZero(FnetY, 1)} N  (a_y = ${cleanSignedZero(ay, 2)} m/s², LF = ${frame.gLoad.toFixed(2)} G)`;
     }
 
     [1, 2, 3].forEach(n => {
@@ -992,42 +1043,42 @@
       {
         title: '1. Free Fall (Pre-Touchdown)',
         t: Math.max(0, tFall * 0.5),
-        highlight: 'body', fbdView: 'lander',
+        highlight: 'body', highlightLabel: 'Lander Chassis', fbdView: 'lander', camera: 'iso',
         text: `The ${params.m.toFixed(2)} kg lander falls freely from H = ${params.H.toFixed(2)} m. Only gravity W = mg acts; legs are unloaded and gravitational energy converts into kinetic energy.`,
         math: `ΣF_y = −mg = −${W.toFixed(1)} N  ⇒  v₀ = √(2gH) = ${(s.vImpact || 0).toFixed(2)} m/s`
       },
       {
         title: '2. First Contact at Footpads',
         t: Math.min(simTotalTime, tFall + 0.003),
-        highlight: 'footpad', fbdView: 'footpad',
+        highlight: 'footpad', highlightLabel: 'Footpad #1', fbdView: 'footpad', camera: 'leg',
         text: 'All 4 footpads touch the ground simultaneously (on a level drop). Because the struts are splayed at θ, ground normal force N_i creates an axial strut load F_ax = N_i / cos(θ).',
-        math: `k_eff = 4·k_leg·cos²(${params.thetaDeg}°) = ${(s.k_eff || 0).toFixed(0)} N/m  |  splay check: μ − tanθ = ${s.splay ? s.splay.marginLevel.toFixed(2) : '--'}`
+        math: `k_eff = 4·k_leg·cos²(${params.thetaDeg}°) = ${(s.k_eff || 0).toFixed(0)} N/m  |  splay check: μ − tanθ = ${s.splay && Number.isFinite(s.splay.levelMargin) ? s.splay.levelMargin.toFixed(2) : '--'}`
       },
       {
         title: '3. Springs Compress & Store Energy',
         t: Math.min(simTotalTime, tMid),
-        highlight: 'spring', fbdView: 'leg',
+        highlight: 'spring', highlightLabel: 'Helical Springs', fbdView: 'leg', camera: 'leg',
         text: 'As the chassis descends, each telescoping strut compresses by axial stroke s. The 4 helical springs exert restoring force F_k = k_leg·s and store elastic energy E_s = Σ ½ k_leg s_i².',
         math: `F_s(vertical) ≈ k_eff · y   |   ω₀ = √(k_eff / m) = ${(s.w0 || 0).toFixed(1)} rad/s`
       },
       {
         title: '4. Damper Dissipates Impact Energy',
         t: Math.min(simTotalTime, tPeakG),
-        highlight: 'damper', fbdView: 'leg',
+        highlight: 'damper', highlightLabel: 'Damper Struts', fbdView: 'leg', camera: 'leg',
         text: 'While downward speed ẏ is high, the viscous damper adds F_c = b_eff·ẏ, turning kinetic energy irreversibly into heat E_d. Too much damping (ζ > 1) spikes this initial shock load.',
         math: `b_eff = ζ·b_crit = ${params.zeta.toFixed(2)} × ${(s.b_crit || 0).toFixed(1)} = ${(s.b_eff || 0).toFixed(1)} N·s/m  |  Peak LF = ${(s.gMax || 0).toFixed(2)} G`
       },
       {
         title: '5. Peak Compression (Maximum Stroke)',
         t: Math.min(simTotalTime, tPeakS),
-        highlight: 'leg', fbdView: 'lander',
+        highlight: 'leg', highlightLabel: 'Compressed Leg Struts', fbdView: 'lander', camera: 'iso',
         text: `Downward velocity reaches zero at maximum axial stroke s_max = ${(s.yMax_mm || 0).toFixed(1)} mm (end stop at 50 mm). Here damping force drops to zero and spring force peaks.`,
         math: `y″ + 2ζω₀y′ + ω₀²y = g  ⇒  s_max = ${(s.yMax_mm || 0).toFixed(1)} mm (${s.strokeFail ? 'HIT 50 mm STOP' : 'within 50 mm limit'})`
       },
       {
         title: '6. Rebound or Smooth Settle',
         t: tReb,
-        highlight: 'body', fbdView: 'lander',
+        highlight: 'body', highlightLabel: 'Lander Chassis', fbdView: 'lander', camera: 'iso',
         text: s.bounced
           ? `With low damping (ζ = ${params.zeta.toFixed(2)}), stored spring energy launches the lander back into the air (bounce > 1.5 mm).`
           : `With sufficient damping (ζ = ${params.zeta.toFixed(2)}), the damper absorbs the stored spring energy during extension so the pads stay planted with zero bounce.`,
@@ -1036,14 +1087,14 @@
       {
         title: '7. Static Equilibrium',
         t: simTotalTime,
-        highlight: 'all', fbdView: 'lander',
+        highlight: 'none', highlightLabel: '', fbdView: 'lander', camera: 'iso',
         text: 'All motion stops (ẏ = 0 ⇒ F_c = 0). The 4 springs statically support the lander weight at equilibrium sag y_eq = mg / k_eff, and the remaining drop energy is now heat E_d.',
         math: `N = mg = ${W.toFixed(1)} N (1.00 G)  |  y_eq = ${(s.y_eq_mm || 0).toFixed(1)} mm (axial s_eq = ${(s.s_eq_mm || 0).toFixed(1)} mm)`
       }
     ];
   }
 
-  function applyExplainStep(idx) {
+  function applyExplainStep(idx, skipCamera = false) {
     const steps = getExplainSteps();
     explainStepIdx = Math.max(0, Math.min(steps.length - 1, idx));
     const st = steps[explainStepIdx];
@@ -1056,10 +1107,15 @@
     if (title) title.textContent = st.title;
     if (text) text.textContent = st.text;
     if (math) math.textContent = st.math;
-    if (hl) hl.textContent = `3D highlight: ${st.highlight} • FBD view: ${st.fbdView}`;
+    if (hl) {
+      const hasHighlight = Boolean(st.highlightLabel && st.highlight && st.highlight !== 'none' && st.highlight !== 'all');
+      hl.hidden = !hasHighlight;
+      hl.textContent = hasHighlight ? `3D highlight: ${st.highlightLabel}` : '';
+    }
 
     setFbdView(st.fbdView);
-    if (S && typeof S.setHighlight === 'function') S.setHighlight(st.highlight);
+    if (S && typeof S.setHighlight === 'function') S.setHighlight(st.highlight || 'none');
+    if (!skipCamera && S && st.camera && typeof S.setCamera === 'function') S.setCamera(st.camera);
     scrubToTime(st.t, true);
   }
 
@@ -1069,16 +1125,21 @@
     const btn = document.getElementById('btnExplainMode');
     if (panel) panel.hidden = !explainActive;
     if (btn) {
+      btn.setAttribute('aria-pressed', String(explainActive));
       btn.className = explainActive
-        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/60 text-xs font-semibold text-white transition inline-flex items-center gap-1'
+        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/60 text-xs font-semibold text-white transition inline-flex items-center gap-1 shadow'
         : 'px-2.5 py-1 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/50 text-xs font-semibold text-white transition inline-flex items-center gap-1';
     }
     if (explainActive) {
       applyExplainStep(explainStepIdx);
       const sr = document.getElementById('scrollRegion');
       if (sr) sr.scrollTo({ top: 0, behavior: 'smooth' });
+      if (panel && typeof panel.focus === 'function') panel.focus({ preventScroll: true });
     } else {
       if (S && typeof S.setHighlight === 'function') S.setHighlight('none');
+      if (S && typeof S.setCamera === 'function') S.setCamera('iso');
+      const frame = sampleFrameAtTime(simTime) || simData[0];
+      if (frame && S) S.updateLanderPose(frame, params, simFallTime, simError, simSummary?.legTouchTimes);
     }
   }
 
@@ -1295,14 +1356,17 @@
     lastDesignResult = { inp, ds };
     const r = ds.recommendation;
     const hEq = (inp.v0 * inp.v0) / (2 * inp.g);
+    const hClamped = Math.min(1.0, Math.max(0.05, hEq));
+    const hWasClamped = Math.abs(hClamped - hEq) > 0.005;
     // Verify recommended (k_leg, zeta) directly in the full 4-leg simulator
     const simCheck = P.computePhysics(Object.assign({}, P.DEFAULT_PARAMS, {
-      env: params.env, g: inp.g, m: inp.m, H: Math.min(1.0, Math.max(0.05, hEq)),
+      env: params.env, g: inp.g, m: inp.m, H: hClamped,
       k_leg: r.k_leg, thetaDeg: inp.thetaDeg, zeta: r.zeta, gLimit: inp.gLimit
     })).simSummary;
     const dGPct = ((simCheck.gMax - r.peakG) / Math.max(0.01, r.peakG)) * 100;
     const dSPct = ((simCheck.yMax_mm - r.stroke_mm) / Math.max(0.01, r.stroke_mm)) * 100;
     const simOk = !simCheck.strokeFail && !simCheck.gFail && !simCheck.bounced;
+    const clampNote = hWasClamped ? ` (H clamped to ${hClamped.toFixed(2)} m slider max)` : '';
 
     recEl.innerHTML =
       `<div class="flex flex-wrap items-center justify-between gap-2">` +
@@ -1317,7 +1381,7 @@
       `</div>` +
       `<div class="text-[11px] font-mono-tech text-slate-400 mt-1.5">b_eff = ζ·b_crit = ${r.zeta.toFixed(2)} × ${r.b_crit.toFixed(1)} = <span class="text-purple-300">${r.b_eff.toFixed(1)} N·s/m</span> (at θ = ${inp.thetaDeg}°)</div>` +
       `<div class="mt-1.5 px-2 py-1 rounded border font-mono-tech text-[11px] ${simOk ? 'bg-emerald-950/30 border-emerald-500/35 text-emerald-200' : 'bg-amber-950/30 border-amber-500/35 text-amber-200'}">` +
-        `4-Leg Sim Check: <strong>${simCheck.gMax.toFixed(2)} G</strong> (${dGPct >= 0 ? '+' : ''}${dGPct.toFixed(1)}% vs analytic) &bull; <strong>${simCheck.yMax_mm.toFixed(1)} mm</strong> (${dSPct >= 0 ? '+' : ''}${dSPct.toFixed(1)}%) &bull; ${simOk ? '✓ PASS' : (simCheck.bounced ? '⚠ Bounced' : '⚠ Check limits')}` +
+        `4-Leg Sim Check: <strong>${simCheck.gMax.toFixed(2)} G</strong> (${dGPct >= 0 ? '+' : ''}${dGPct.toFixed(1)}% vs analytic) &bull; <strong>${simCheck.yMax_mm.toFixed(1)} mm</strong> (${dSPct >= 0 ? '+' : ''}${dSPct.toFixed(1)}%) &bull; ${simOk ? '✓ PASS' : (simCheck.bounced ? '⚠ Bounced' : '⚠ Check limits')}${clampNote}` +
       `</div>`;
 
     drawDesignSpacePlot(ds);
@@ -1555,6 +1619,22 @@
     }
   }
 
+  function applyFroudeScalingFromInputs(silent = false) {
+    const mFull = parseFloat(document.getElementById('sc-m-full')?.value || 1500);
+    const vFull = parseFloat(document.getElementById('sc-v-full')?.value || 2.5);
+    const kFull = parseFloat(document.getElementById('sc-k-full')?.value || 150000);
+    const sc = P.computeFroudeScaling({ mFull, vFull, kFull, g: params.g });
+    params.m = sc.clampedM;
+    params.H = sc.clampedH;
+    params.k_leg = sc.clampedK;
+    syncAllControlsFromParams();
+    runSimulation();
+    triggerDrop();
+    if (!silent) {
+      showToast(`Applied 1:10 Froude scale: m=${params.m.toFixed(2)} kg, H=${params.H.toFixed(2)} m, k=${params.k_leg} N/m`);
+    }
+  }
+
   function updateScalingHelperUI() {
     const outEl = document.getElementById('scOutput');
     if (!outEl) return;
@@ -1562,7 +1642,8 @@
     const vFull = parseFloat(document.getElementById('sc-v-full')?.value || 2.5);
     const kFull = parseFloat(document.getElementById('sc-k-full')?.value || 150000);
     const sc = P.computeFroudeScaling({ mFull, vFull, kFull, g: params.g });
-    outEl.textContent = `1:10 Froude Targets (g=${params.g}): m = ${sc.mModel.toFixed(2)} kg, v₀ = ${sc.vModel.toFixed(2)} m/s (H = ${sc.hModel.toFixed(3)} m), k_leg = ${sc.kModel.toFixed(0)} N/m`;
+    const autoOn = Boolean(document.getElementById('chkAutoScale')?.checked);
+    outEl.textContent = `${autoOn ? '✓ Auto-synced' : 'Preview'} 1:10 Froude (g=${params.g}): m = ${sc.mModel.toFixed(2)} kg, v₀ = ${sc.vModel.toFixed(2)} m/s (H = ${sc.hModel.toFixed(3)} m), k_leg = ${sc.kModel.toFixed(0)} N/m`;
   }
 
   // =========================================================================
@@ -1653,6 +1734,10 @@
       vx: params.vx0.toFixed(2),
       mu: params.mu.toFixed(2)
     });
+    if (params.useCrushCore) {
+      q.set('cc', '1');
+      q.set('cf', (params.crushForcePerLegN || 60).toFixed(0));
+    }
     const base = window.location.origin && window.location.origin !== 'null'
       ? `${window.location.origin}${window.location.pathname}`
       : window.location.href.split('?')[0];
@@ -1682,6 +1767,8 @@
     readNum('p0', 'tiltDeg',  -25, 25);
     readNum('vx', 'vx0',      0, 2.5);
     readNum('mu', 'mu',       0.1, 1.2);
+    if (q.get('cc') === '1') params.useCrushCore = true;
+    readNum('cf', 'crushForcePerLegN', 15, 200);
   }
 
   function copyShareUrl() {
@@ -1818,6 +1905,11 @@
     if (!P.G_MAP[env]) return;
     params.env = env;
     params.g = P.G_MAP[env];
+    if (document.getElementById('chkAutoScale')?.checked) {
+      if (S) S.applyEnvironmentTheme(env);
+      applyFroudeScalingFromInputs(true);
+      return;
+    }
     syncAllControlsFromParams();
     if (S) S.applyEnvironmentTheme(env);
     runSimulation();
@@ -1889,15 +1981,15 @@
     } else if (simSummary.bounced && simSummary.tRebound != null && Math.abs(frame.t - simSummary.tRebound) < 0.03) {
       text = 'REBOUND — AIRBORNE';
       borderCls = 'border-amber-400/70 text-amber-200';
-    } else if (simSummary.settled && frame.t >= simTotalTime - 0.02) {
-      text = simSummary.allPass ? 'SETTLED — PASS' : 'SETTLED — CHECK CRITERIA';
-      borderCls = simSummary.allPass ? 'border-emerald-400/70 text-emerald-200' : 'border-rose-400/70 text-rose-200';
     }
     if (text) {
       tag.textContent = text;
+      tag.style.opacity = '';
       tag.className = `vp-hide-poster pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-slate-950/90 border ${borderCls} text-[11px] font-mono-tech font-bold tracking-wide shadow-lg backdrop-blur-sm transition-opacity duration-200 opacity-100`;
     } else {
-      tag.style.opacity = '0';
+      tag.style.opacity = '';
+      tag.classList.remove('opacity-100');
+      tag.classList.add('opacity-0');
     }
   }
 
@@ -1909,7 +2001,7 @@
     if (simData.length > 0) {
       const frame = sampleFrameAtTime(simTime) || simData[0];
       if (S) {
-        S.updateLanderPose(frame, params, simFallTime, simError);
+        S.updateLanderPose(frame, params, simFallTime, simError, simSummary?.legTouchTimes);
         if (typeof S.updateTrajectoryAndGhost === 'function' && simSummary) {
           S.updateTrajectoryAndGhost(simData, simSummary.peakGFrame || simSummary.peakSFrame, frame.t);
         }
@@ -1918,9 +2010,9 @@
       updateEventTagUI(frame);
 
       document.getElementById('hud-t').textContent = `${frame.t.toFixed(3)} s`;
-      document.getElementById('hud-y').textContent = `${Math.max(0, frame.y_mm).toFixed(1)} mm`;
+      document.getElementById('hud-y').textContent = `${cleanZero(Math.max(0, frame.y_mm), 1)} mm`;
       document.getElementById('hud-g').textContent = `${frame.gLoad.toFixed(2)} G`;
-      document.getElementById('hud-pitch').textContent = `${frame.pitchDeg.toFixed(1)}°`;
+      document.getElementById('hud-pitch').textContent = `${cleanZero(frame.pitchDeg, 1)}°`;
 
       const slScrub = document.getElementById('sl-scrub');
       if (slScrub) slScrub.value = frame.t.toFixed(4);
@@ -1943,7 +2035,7 @@
         simTime = simTotalTime;
         isPaused = true;
         const btnPlay = document.getElementById('btnScrubPlay');
-        if (btnPlay) btnPlay.textContent = 'Replay';
+        if (btnPlay) btnPlay.textContent = 'Play';
       }
       renderAtCurrentTime();
     }
@@ -2001,8 +2093,8 @@
       if (!btnFollow || !S || typeof S.isFollow !== 'function') return;
       const on = S.isFollow();
       btnFollow.className = on
-        ? 'vp-cam-btn px-2 py-1 rounded-lg bg-sky-600 text-white border border-sky-400 text-[11px] font-semibold backdrop-blur-sm transition'
-        : 'vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-300 backdrop-blur-sm transition';
+        ? 'vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-sky-600 text-white border border-sky-400 text-[11px] font-semibold backdrop-blur-sm transition'
+        : 'vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-300 backdrop-blur-sm transition';
     };
     btnFollow?.addEventListener('click', () => {
       if (S && typeof S.setFollow === 'function') S.setFollow(!S.isFollow());
@@ -2014,8 +2106,8 @@
       showVectors3D = !showVectors3D;
       if (S && typeof S.setShowVectors === 'function') S.setShowVectors(showVectors3D);
       btnVec.className = showVectors3D
-        ? 'vp-cam-btn px-2 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-800 border border-sky-500/60 text-[11px] font-medium text-sky-200 backdrop-blur-sm transition'
-        : 'vp-cam-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-400 backdrop-blur-sm transition';
+        ? 'vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-800 border border-sky-500/60 text-[11px] font-medium text-sky-200 backdrop-blur-sm transition'
+        : 'vp-cam-btn vp-secondary-btn px-2 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-400 backdrop-blur-sm transition';
     });
 
     const setPosterView = on => {
@@ -2027,7 +2119,7 @@
         if (on) { S.setCamera('poster'); if (typeof S.setShowLegLabels === 'function') S.setShowLegLabels(true); }
         else { S.setCamera('iso'); }
       }
-      if (on) showToast('Poster View: fixed camera & leg labels ON (click Exit Poster View or press Esc)');
+      if (on) showToast('Clean View: fixed camera & leg labels ON (click Exit Clean View or press Esc)');
     };
     document.getElementById('btnPosterView')?.addEventListener('click', () => setPosterView(true));
     document.getElementById('btnExitPosterView')?.addEventListener('click', () => setPosterView(false));
@@ -2077,8 +2169,9 @@
       } else if (e.key === ' ') {
         e.preventDefault();
         togglePause();
-      } else if (e.key === 'Escape' && posterViewActive) {
-        setPosterView(false);
+      } else if (e.key === 'Escape') {
+        if (posterViewActive) setPosterView(false);
+        if (explainActive) toggleExplainMode(false);
       } else if (explainActive && e.key === 'ArrowRight') {
         e.preventDefault();
         applyExplainStep(explainStepIdx + 1);
@@ -2130,22 +2223,19 @@
       if (params.useCrushCore) { runSimulation(); triggerDrop(); }
     });
 
-    // Opt-in 1:10 Froude Scaling Helper
+    // Opt-in 1:10 Froude Scaling Helper (with optional live Auto-apply)
     ['sc-m-full', 'sc-v-full', 'sc-k-full'].forEach(id => {
-      document.getElementById(id)?.addEventListener('input', updateScalingHelperUI);
+      document.getElementById(id)?.addEventListener('input', () => {
+        if (document.getElementById('chkAutoScale')?.checked) applyFroudeScalingFromInputs(true);
+        else updateScalingHelperUI();
+      });
+    });
+    document.getElementById('chkAutoScale')?.addEventListener('change', e => {
+      if (e.target.checked) applyFroudeScalingFromInputs(false);
+      else updateScalingHelperUI();
     });
     document.getElementById('btnApplyScaling')?.addEventListener('click', () => {
-      const mFull = parseFloat(document.getElementById('sc-m-full')?.value || 1500);
-      const vFull = parseFloat(document.getElementById('sc-v-full')?.value || 2.5);
-      const kFull = parseFloat(document.getElementById('sc-k-full')?.value || 150000);
-      const sc = P.computeFroudeScaling({ mFull, vFull, kFull, g: params.g });
-      params.m = sc.clampedM;
-      params.H = sc.clampedH;
-      params.k_leg = sc.clampedK;
-      syncAllControlsFromParams();
-      runSimulation();
-      triggerDrop();
-      showToast(`Applied 1:10 Froude scale: m=${params.m.toFixed(2)} kg, H=${params.H.toFixed(2)} m, k=${params.k_leg} N/m`);
+      applyFroudeScalingFromInputs(false);
     });
 
     // Design Mode inputs & Apply button (Task 4a)
