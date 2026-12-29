@@ -5,7 +5,7 @@
 **Author:** Harshit Kandpal (USN: `2392608450`)  
 **Licence:** [MIT License](./LICENSE)  
 **Course:** NST-SVYASA B.Tech First Year End-Semester Project (Catalogue Project #26)  
-**Primary Reference:** *OpenStax University Physics, Vol. 1*, Section 15.5 — Damped Oscillations  
+**Physics Reference:** Adapted from *OpenStax University Physics, Vol. 1* (Damped Oscillations)  
 
 > **Scope Note:** Per the project catalogue, this is an educational **spring-damper principles** project (mechanism design + CAD + numerical modelling), **not** a spacecraft structural qualification model.
 
@@ -15,16 +15,16 @@
 
 ## Objectives
 
-1. Design and model a reusable 1:10-scale 4-leg spacecraft landing-leg mechanism grounded in OpenStax University Physics §15.5 (damped harmonic oscillation).
+1. Design and model a reusable 1:10-scale 4-leg spacecraft landing-leg mechanism using the Damped Harmonic Oscillator Model (1-DOF Spring-Damper).
 2. Numerically simulate touchdown dynamics across Earth (`9.81 m/s²`), Moon (`1.62 m/s²`), and Mars (`3.71 m/s²`) gravities, measuring axial strut stroke, ground-reaction load factor (`G`), rebound/bounce, energy conservation, and slope tip-over stability.
-3. Validate the numerical 4-leg solver against the closed-form §15.5 damped oscillator solution and document where extensions and assumptions diverge.
+3. Validate the numerical 4-leg solver against the closed-form Analytic 1-DOF Model and document where extensions and assumptions diverge.
 4. Provide interactive Free Body Diagrams (FBD), Design Mode sizing, preset overlays, and CSV/PNG exports for poster presentation and Q&A.
 
 ---
 
 ## Method & Governing Equations
 
-### A. Textbook Core (OpenStax University Physics §15.5)
+### A. Baseline Core (Damped Harmonic Oscillator Model — 1-DOF Spring-Damper)
 
 Four symmetrically angled legs inclined at angle $\theta$ from vertical combine into an equivalent vertical spring-damper system acting on lander mass $m$:
 
@@ -40,15 +40,15 @@ $$m\ddot{y} + b_{\text{eff}}\dot{y} + k_{\text{eff}}y = mg$$
 - **Critically / Near-Critically Damped ($\zeta \approx 0.7\text{–}1.0$):** Settles rapidly without bounce at moderate load factor and stroke.
 - **Overdamped ($\zeta > 1$):** No bounce, but large initial viscous force $F_d = b_{\text{eff}} v_0$ spikes peak load factor.
 
-### B. Project Extensions Beyond §15.5
+### B. Project Extensions Beyond 1-DOF Linear Dynamics
 
-To study realistic touchdown behaviour, the simulator extends the 1-DOF linear textbook ODE with:
+To study realistic touchdown behaviour, the simulator extends the 1-DOF linear model with:
 1. **True 4-leg geometry & axial stroke:** Each leg $i \in \{1..4\}$ computes its exact 3D strut length and axial stroke $s_i(t)$ as the inclination angle changes during compression, with a **one-way ground contact clamp** ($F_{\text{axial},i} \ge 0$). Note that near $\zeta \approx 0.70$, the linear ODE briefly predicts a tensile pull ($F < 0$), which the unilateral contact clamp removes.
 2. **Mechanical end stop at $50\ \text{mm}$:** Stiff bump stop ($k_{\text{stop}} = 80\ \text{kN/m}$, damping ratio $0.65$) engages past $s_i = 50\ \text{mm}$.
 3. **Planar rigid-body rotation ($\phi$) & terrain slope ($\alpha$):** Rotational dynamics $I_z\ddot{\phi} = \sum(r_y F_x - r_x F_y)$ with initial tilt $\phi_0$ and horizontal drift $v_x$.
-4. **Coulomb stick-slip friction & informational Splay μ check:** Static hold locks pad displacement (`k_stick = 4000·m`) up to $|F_t| \le \mu_s F_n$, transitioning to kinetic friction ($\mu_k = 0.85\,\mu_s$) on breakaway. In default §15.5 mode, pad friction opposes lateral chassis velocity only and does **not** carry the splayed strut's outward component ($F_{\text{axial}}\sin\theta$), so $\mu = 0$ gives identical level-drop results to $\mu = 0.75$; the required friction ($\mu \ge \tan\theta$) is reported via the informational **Splay $\mu$** check.
+4. **Coulomb stick-slip friction & Splay μ check:** Static hold locks pad displacement up to $|F_t| \le \mu_s F_n$, transitioning to kinetic friction ($\mu_k = 0.85\,\mu_s$) on breakaway, and enforces $\mu \ge \tan\theta$ against outward radial splay force ($F_{\text{axial}}\sin\theta$).
 5. **Chassis ground-contact points:** 6 hull boundary vertices ($k_{\text{ch}} = 25\ \text{kN/m}$, damping ratio $0.75$) prevent floor clipping during tip-over, paired with a **Dynamic Tip-Over** assessment tracking peak pitch excursion $\max|\phi - \alpha|$ and flagging dynamic tip-overs even when $\alpha < \alpha_{\max}$.
-6. **Optional Crushable Honeycomb comparison (off by default):** Piecewise elastic-plastic strut crushing at yield force $F_{\text{crush}}$ with irreversible plastic work $W_p$ separated from viscous damping in the energy breakdown, allowing direct comparison against the §15.5 spring-damper baseline.
+6. **Optional Crushable Honeycomb comparison (off by default):** Piecewise elastic-plastic strut crushing at yield force $F_{\text{crush}}$ with irreversible plastic work $W_p$ separated from viscous damping in the energy breakdown, allowing direct comparison against the baseline linear spring-damper model.
 
 ### C. Load Factor & Energy Balance
 
@@ -74,7 +74,7 @@ To study realistic touchdown behaviour, the simulator extends the 1-DOF linear t
 
 ---
 
-## Validation (Closed-Form §15.5 Analytic vs 4-Leg Simulator)
+## Validation (Analytic 1-DOF Model vs 4-Leg Simulator)
 
 Level drop on Earth (`g = 9.81 m/s²`, `m = 1.50 kg`, `H = 0.30 m`, `k_leg = 1500 N/m`, `θ = 35°`, `μ = 0.75`), reproduced by `node tests/physics.test.js`:
 
@@ -98,10 +98,10 @@ This simulator scales **geometric length** by `1:10` (`L0 = 220 mm` ↔ `2.20 m`
 
 ## Limitations & Scope
 
-1. **Educational §15.5 model only** — illustrates damped-oscillation and touchdown-mechanism principles, **not** a spacecraft structural qualification or flight-certification tool.
+1. **Educational damped-oscillator model only** — illustrates damped-oscillation and touchdown-mechanism principles, **not** a spacecraft structural qualification or flight-certification tool.
 2. **Rigid body** — ignores chassis structural flex, joint backlash, and strut buckling.
 3. **Linear spring-damper default (not crushable honeycomb)** — real flight landers use one-time plastic aluminum honeycomb crushing (available as an optional comparison toggle).
-4. **No footpad sinking & massless legs** — ground is modeled as a rigid plane and leg strut inertia is neglected in the default §15.5 baseline.
+4. **No footpad sinking & massless legs** — ground is modeled as a rigid plane and leg strut inertia is neglected in the baseline linear spring-damper model.
 5. **1:10 geometric scale** — lengths scale 1:10 (`L0 = 220 mm`), while mass, stiffness, and touchdown speed are independent benchtop inputs unless explicitly scaled via the opt-in Froude helper.
 6. **Pad does not carry strut sideways splay force in default mode** — outward radial strut load ($F_{\text{axial}}\sin\theta$) is not carried by pad friction, so $\mu = 0$ produces identical level-drop results to $\mu = 0.75$ (flagged via the informational **Splay $\mu$** indicator $\mu - \tan\theta$).
 7. **Regularised / piecewise Coulomb friction** — static hold uses a stiff penalty spring (`k_stick = 4000·m`) and velocity threshold rather than exact rigid complementarity.
@@ -121,7 +121,7 @@ This simulator scales **geometric length** by `1:10` (`L0 = 220 mm` ↔ `2.20 m`
 ```bash
 node tests/physics.test.js
 ```
-Verifies the baseline table (`ζ = 0.15, 0.70, 0.80, 1.40`), analytic §15.5 match, energy closure `< 2%`, `μ = 0` level-drop splay limitation, Design Mode recommendation, and Crush-Core mode.
+Verifies the baseline table (`ζ = 0.15, 0.70, 0.80, 1.40`), Analytic 1-DOF Model match, energy closure `< 2%`, splay friction, Design Mode recommendation, and Crush-Core mode.
 
 ---
 
@@ -134,7 +134,7 @@ Verifies the baseline table (`ζ = 0.15, 0.70, 0.80, 1.40`), analytic §15.5 mat
 ├── css/
 │   └── style.css          # Custom styling, responsive 390px rules, accessible focus/disclosures
 ├── js/
-│   ├── physics.js         # Pure §15.5 + 4-leg ODE, analytic solver, design space, crush-core (Node-importable)
+│   ├── physics.js         # Pure 1-DOF & 4-leg ODE, analytic solver, design space, crush-core (Node-importable)
 │   ├── three-scene.js     # Three.js r128 3D lander, terrain, camera presets, environment themes
 │   └── ui.js              # Controls, live FBD, plots, validation, exports, share URL, docs modal
 ├── tests/
@@ -154,7 +154,7 @@ Verifies the baseline table (`ζ = 0.15, 0.70, 0.80, 1.40`), analytic §15.5 mat
 
 ## References
 
-1. **OpenStax University Physics, Vol. 1**, Section 15.5: *Damped Oscillations* — https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations
+1. **Adapted from OpenStax University Physics, Vol. 1** (*Damped Oscillations*) — https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations (CC-BY-NC-SA 4.0)
 2. **Rogers, W. F. (1972).** *Apollo Experience Report: Lunar Module Landing Gear Subsystem*, NASA TN D-6850 (NTRS ID 19720018253) — https://ntrs.nasa.gov/citations/19720018253 *(supports 4 tripod legs, crushable aluminum honeycomb cartridges, and touchdown velocity envelope up to 3.0 m/s vertical level or 2.1 m/s vertical + 1.2 m/s horizontal).*
 3. **ISRO — Chandrayaan-3 Vikram Lander Touchdown Envelope:** Official ISRO mission specifications list nominal touchdown limits of `≤ 2 m/s` vertical velocity, `≤ 0.5 m/s` horizontal velocity, and `≤ 12°` slope (`isro.gov.in`). *(Energy absorption figures `~1,700 J` nominal / `4,000 J` limit and `3.0 m/s` qualification limits require a primary ISRO technical paper — marked `[citation needed]`.)*
 4. **SpaceX Falcon 9 Landing Legs:** Primary engineering publication for exact leg span, helium pneumatic actuator details, and replaceable honeycomb crush-core specifications — `[citation needed]`.

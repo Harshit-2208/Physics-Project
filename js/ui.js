@@ -507,7 +507,7 @@
         <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${fmtPct(a.errEqSagPct)}</td>
       </tr>
       <tr class="border-b border-slate-800/80">
-        <td class="py-1.5 pr-2 text-slate-300">Damped Frequency ω_d (Eq. 15.26)</td>
+        <td class="py-1.5 pr-2 text-slate-300">Damped Frequency ω_d (ζ &lt; 1)</td>
         <td class="py-1.5 px-2 font-mono-tech text-sky-300">${wdText}</td>
         <td class="py-1.5 px-2 font-mono-tech text-slate-200">${simWdText}</td>
         <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${wdErrText}</td>
@@ -1785,7 +1785,7 @@
   function exportSimulationCsv() {
     if (simData.length === 0) return;
     const lines = [
-      `# Spacecraft Landing-Leg Simulator (OpenStax 15.5) — ${new Date().toISOString()}`,
+      `# Spacecraft Landing-Leg Simulator (Damped Harmonic Oscillator Model) — ${new Date().toISOString()}`,
       `# env=${params.env}, g=${params.g} m/s2, m=${params.m} kg, H=${params.H} m, k_leg=${params.k_leg} N/m, theta=${params.thetaDeg} deg, zeta=${params.zeta}, gLimit=${params.gLimit} G, slope=${params.slopeDeg} deg, tilt=${params.tiltDeg} deg, vx0=${params.vx0} m/s, mu=${params.mu}`,
       'time_s,x_m,axial_stroke_mm,pitch_deg,load_factor_G,F_total_N,leg1_axial_mm,leg2_axial_mm,leg3_axial_mm,leg4_axial_mm,Ek_J,Eg_J,Es_J,Ed_J'
     ];
@@ -1908,7 +1908,7 @@
     }
     body.innerHTML = `
       <div class="space-y-2.5 text-xs sm:text-sm text-slate-300">
-        <p><strong class="text-slate-100">Project 26: Spacecraft Landing-Leg Mechanism</strong> — OpenStax University Physics &sect;15.5 (Damped Oscillations), 1:10 scale spring-damper study.</p>
+        <p><strong class="text-slate-100">Project 26: Spacecraft Landing-Leg Mechanism</strong> — Damped Harmonic Oscillator Model (1-DOF Spring-Damper), 1:10 scale study.</p>
         <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono-tech text-xs text-sky-300 space-y-1">
           <div>k_eff = 4&middot;k_leg&middot;cos&sup2;(&theta;), &nbsp; b_crit = &radic;(4&middot;m&middot;k_eff), &nbsp; &omega;&#8320; = &radic;(k_eff / m)</div>
           <div>m&middot;y&Prime; + b_eff&middot;y&prime; + k_eff&middot;y = m&middot;g, &nbsp; E_s = &Sigma;(1/2&middot;k_leg&middot;s_i&sup2;) + E_stop + E_chassis</div>

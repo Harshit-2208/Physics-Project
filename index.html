@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Spacecraft Landing-Leg Simulator — OpenStax §15.5</title>
+  <title>3D Spacecraft Landing-Leg Simulator</title>
   <!-- Pinned Tailwind Play CDN (v3.4.17) -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <!-- Google Fonts: Inter & JetBrains Mono (system fallbacks in css/style.css) -->
@@ -24,7 +24,7 @@
             Spacecraft Landing-Leg 3D Touchdown Simulator
           </h1>
           <p class="text-[11px] text-slate-400 leading-snug hidden sm:block">
-            OpenStax University Physics &sect;15.5 (Damped Oscillations) &bull; 1:10 Scale Spring-Damper Study
+            Damped Harmonic Oscillator Model (1-DOF Spring-Damper) &bull; 1:10 Scale Study
           </p>
         </div>
       </div>
@@ -271,7 +271,7 @@
               </button>
             </div>
             <p class="text-[10px] text-slate-400 leading-snug">
-              Sets level drop (m=1.5 kg, H=0.30 m, k=1500 N/m, &theta;=35&deg;) to compare all three &sect;15.5 regimes against b_c = &radic;(4mk).
+              Sets level drop (m=1.5 kg, H=0.30 m, k=1500 N/m, &theta;=35&deg;) to compare all three damping regimes against b_c = &radic;(4mk).
             </p>
           </fieldset>
 
@@ -404,7 +404,7 @@
           </div>
 
           <p class="text-[10px] text-slate-400 leading-snug border-t border-slate-800 pt-2">
-            Defaults OFF to preserve the textbook &sect;15.5 spring-damper baseline. Enable to compare reusable damped springs against Apollo-style plastic honeycomb crushing on one plot.
+            Defaults OFF to preserve the baseline linear spring-damper model. Enable to compare reusable damped springs against Apollo-style plastic honeycomb crushing on one plot.
           </p>
         </div>
       </details>
@@ -530,7 +530,7 @@
 
           <!-- A6: Compact Live Equation Readout -->
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px]">
-            <h3 class="font-bold uppercase tracking-wider text-sky-300 text-[10px]">Live Equations (&sect;15.5)</h3>
+            <h3 class="font-bold uppercase tracking-wider text-sky-300 text-[10px]">Live Dynamics Equations</h3>
             <div id="fbdDerivationSteps" class="font-mono-tech text-[11px] text-slate-300 space-y-0.5 leading-snug"></div>
           </div>
 
@@ -651,10 +651,10 @@
           <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
             <span class="text-xs font-bold text-slate-100">Axial Strut Stroke s(t) [mm]</span>
             <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
-              <span class="text-slate-300">--- Analytic</span>
-              <label class="inline-flex items-center gap-1 cursor-pointer text-amber-300" title="Toggle OpenStax Fig. 15.26 exponential decay envelope s_eq ± A0·e^(-(b/2m)t) for underdamped runs">
+              <span class="text-slate-300">--- Analytic 1-DOF Model</span>
+              <label class="inline-flex items-center gap-1 cursor-pointer text-amber-300" title="Toggle exponential decay envelope s_eq ± A0·e^(-(b/2m)t) for underdamped runs">
                 <input id="chkShowEnvelope" type="checkbox" checked class="w-3 h-3 accent-amber-400">
-                <span>Envelope (Fig. 15.26)</span>
+                <span>Decay Envelope</span>
               </label>
               <span class="text-rose-400 font-semibold">--- 50 mm Stop</span>
               <button id="btnExportPlotY" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[10px]">&#8681; PNG</button>
@@ -682,9 +682,9 @@
       <!-- Optional Crush-Core Summary Box -->
       <div id="crushStatsBox" hidden class="bg-emerald-950/20 border border-emerald-500/35 rounded-xl p-3"></div>
 
-      <!-- Task 2: Analytic §15.5 Validation Panel (collapsed by default) -->
+      <!-- Task 2: Analytic 1-DOF Model Validation Panel (collapsed by default) -->
       <details id="secValidation" class="panel-disclosure">
-        <summary>Validation Table (&sect;15.5 Analytic vs Sim)</summary>
+        <summary>Validation Table (Analytic vs Sim)</summary>
         <div class="px-3.5 pb-3.5 pt-1 space-y-2.5 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span id="validationStatus" class="text-[11px] font-mono-tech px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">Valid level-drop comparison</span>
@@ -709,9 +709,9 @@
         </div>
       </details>
 
-      <!-- Task 4b: Preset Overlay Comparison (Fig. 15.27: ζ = 0.15, 1.00, 1.40) -->
+      <!-- Task 4b: Preset Overlay Comparison (ζ = 0.15, 1.00, 1.40) -->
       <details id="secPresetOverlay" class="panel-disclosure">
-        <summary>Preset Overlay <span class="normal-case">(&zeta; = 0.15 / 1.00 / 1.40 &bull; Fig. 15.27)</span></summary>
+        <summary>Preset Overlay <span class="normal-case">(&zeta; = 0.15 / 1.00 / 1.40)</span></summary>
         <div class="px-3.5 pb-3.5 pt-1 space-y-2.5 text-xs">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-tech">
             <span class="text-amber-300">&#9644; Underdamped (&zeta;=0.15)</span>
@@ -777,7 +777,7 @@
 
           <div class="grid grid-cols-1 gap-2.5">
             <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2">
-              <div class="text-[11px] font-semibold text-slate-300 mb-1">Design Space: Load Factor vs Stroke (&sect;15.5)</div>
+              <div class="text-[11px] font-semibold text-slate-300 mb-1">Design Space: Load Factor vs Stroke (Linear Spring-Damper)</div>
               <div class="w-full h-44"><canvas id="plotDesignSpace" class="w-full h-full rounded"></canvas></div>
             </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2">
@@ -879,9 +879,9 @@
         </div>
       </details>
 
-      <!-- Single-line OpenStax §15.5 Attribution Footer -->
+      <!-- Single-line Attribution Footer -->
       <footer id="openstaxFooter" class="bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 text-[10.5px] text-slate-400 text-center">
-        Adapted from <a href="https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline">OpenStax University Physics Vol. 1, &sect;15.5</a> &bull; Licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="text-emerald-300 hover:text-emerald-200 underline">CC-BY-NC-SA 4.0</a>.
+        Adapted from <a href="https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline">OpenStax University Physics Vol. 1 (Damped Oscillations)</a> &bull; <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="text-emerald-300 hover:text-emerald-200 underline">CC-BY-NC-SA 4.0</a>
       </footer>
 
     </aside>
@@ -899,7 +899,7 @@
             </span>
           </div>
           <p class="text-xs text-slate-400 mt-0.5">
-            NST-SVYASA B.Tech First Year &bull; OpenStax University Physics &sect;15.5 (Damped Oscillations)
+            NST-SVYASA B.Tech First Year &bull; Damped Harmonic Oscillator Model (1-DOF Spring-Damper)
           </p>
         </div>
         <div class="flex items-center gap-2">

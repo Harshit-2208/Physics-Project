@@ -1105,7 +1105,7 @@
         recommendation = { feasible: false, k_leg: fallback.k_leg, zeta: fallback.zeta, k_eff: fallback.k_eff, b_crit: fallback.b_crit, b_eff: fallback.zeta * fallback.b_crit, peakG: fallback.peakG, stroke_mm: fallback.stroke_mm };
       }
 
-      return { points, recommendation, maxStrokeMm, gLimit, v0, method: 'Analytic §15.5' };
+      return { points, recommendation, maxStrokeMm, gLimit, v0, method: 'Analytic 1-DOF Model' };
     }
 
     function computeThetaSweep(params) {
