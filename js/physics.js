@@ -1134,7 +1134,7 @@
         if (s.simError) { status = 'ERROR'; reason = s.simErrorMsg; }
         else if (s.strokeFail && s.gFail) { status = 'FAIL'; reason = `FAIL: bottomed out (${s.yMax_mm.toFixed(1)} > 50 mm) & exceeded ${p.gLimit.toFixed(1)} G`; }
         else if (s.strokeFail) { status = 'FAIL'; reason = `FAIL: bottomed out at 50 mm (${s.yMax_mm.toFixed(1)} mm)`; }
-        else if (s.gFail) { status = 'FAIL'; reason = `FAIL: peak load ${s.gMax.toFixed(1)} G > ${p.gLimit.toFixed(1)} G limit`; }
+        else if (s.gFail) { status = 'FAIL'; reason = `FAIL: peak load ${s.gMax.toFixed(2)} G > ${p.gLimit.toFixed(1)} G limit`; }
         else if (s.bounced) { status = 'WARN'; reason = 'WARN: rebounded (> 1.5 mm clear of ground)'; }
         return { zeta: reg.zeta, label: reg.label, color: reg.color, summary: s, data: res.simData, fallTime: res.simFallTime, totalTime: res.simTotalTime, status, reason };
       });

@@ -421,22 +421,22 @@
     gridHelper.material.transparent = true;
     terrainGroup.add(gridHelper);
 
-    // Subtle 100 mm scale bar markers placed cleanly off to the open right-rear ground area
-    // so it never collides with leg L4's wireframe or the bottom-left HUD
+    // Subtle 100 mm scale bar markers placed on open front-right ground (+X, +Z)
+    // completely clear of leg L4 (+X, -Z), all 4 footpads, and the bottom-left HUD
     scaleMarkersGroup = new THREE.Group();
     const tickMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 });
     const barMesh = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.008, 0.03), tickMat);
-    barMesh.position.set(3.8, 0.012, -5.2);
+    barMesh.position.set(4.4, 0.012, 2.2);
     scaleMarkersGroup.add(barMesh);
     for (let mIdx = 0; mIdx <= 3; mIdx++) {
       const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.01, 0.16), tickMat);
-      tick.position.set(2.3 + mIdx * 1.0, 0.013, -5.2);
+      tick.position.set(2.9 + mIdx * 1.0, 0.013, 2.2);
       scaleMarkersGroup.add(tick);
     }
     const scaleLblTex = createTextSpriteTexture('100 mm / grid', '#cbd5e1');
     const scaleLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: scaleLblTex, transparent: true, opacity: 0.78, depthWrite: false }));
     scaleLbl.scale.set(1.45, 0.36, 1);
-    scaleLbl.position.set(3.8, 0.28, -5.45);
+    scaleLbl.position.set(4.4, 0.28, 2.45);
     scaleMarkersGroup.add(scaleLbl);
     terrainGroup.add(scaleMarkersGroup);
 
@@ -704,18 +704,19 @@
       const pLowLLocal = new THREE.Vector3(Math.cos(phiL) * 1.00, -0.30, Math.sin(phiL) * 1.00);
       const pLowRLocal = new THREE.Vector3(Math.cos(phiR) * 1.00, -0.30, Math.sin(phiR) * 1.00);
 
+      // Offset clevis brackets inward by 0.075 so each steel clevis pin sits strictly on pTopLocal / pLowLocal
       const upClevis = createPinClevis(darkMetalMat, pinSteelMat);
-      upClevis.position.copy(pTopLocal);
+      upClevis.position.set(cosP * 0.945, 0.30, sinP * 0.945);
       upClevis.rotation.y = -phi;
       chassisGroup.add(upClevis);
 
       const lowClevisL = createPinClevis(darkMetalMat, pinSteelMat);
-      lowClevisL.position.copy(pLowLLocal);
+      lowClevisL.position.set(Math.cos(phiL) * 0.925, -0.30, Math.sin(phiL) * 0.925);
       lowClevisL.rotation.y = -phiL;
       chassisGroup.add(lowClevisL);
 
       const lowClevisR = createPinClevis(darkMetalMat, pinSteelMat);
-      lowClevisR.position.copy(pLowRLocal);
+      lowClevisR.position.set(Math.cos(phiR) * 0.925, -0.30, Math.sin(phiR) * 0.925);
       lowClevisR.rotation.y = -phiR;
       chassisGroup.add(lowClevisR);
 
@@ -737,6 +738,9 @@
       const collarSleeve = new THREE.Mesh(collarSleeveGeo, plateMat);
       collarSleeve.castShadow = true;
       collar.add(collarSleeve);
+      const lowerSpringSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.036, 16), plateMat);
+      lowerSpringSeat.position.y = -0.07;
+      collar.add(lowerSpringSeat);
       const collarRing = new THREE.Mesh(collarRingGeo, darkMetalMat);
       collarRing.rotation.x = Math.PI / 2;
       collar.add(collarRing);
@@ -1065,9 +1069,9 @@
       leg.piston.position.copy(_vTmpA);
       leg.piston.quaternion.copy(_quatStrut);
 
-      // 1. Concentric helical coil spring seated coaxially from upper barrel flange (0.14) to lower collar (currLen - 0.42)
+      // 1. Concentric helical coil spring seated coaxially from upper barrel flange (0.14) to lower collar seat (currLen - 0.48)
       const springStart = 0.14;
-      const springEnd = Math.max(springStart + 0.16, currLen - 0.42);
+      const springEnd = Math.max(springStart + 0.16, currLen - 0.48);
       const springLen = springEnd - springStart;
       _vMid.copy(_vTop).addScaledVector(_vStrutDir, (springStart + springEnd) * 0.5);
       leg.spring.position.copy(_vMid);
@@ -1151,9 +1155,9 @@
       const shScale = 0.78 + (1.0 - hFade) * 0.95;
       shadow.scale.set(shScale, shScale, 1);
 
-      // D2: Per-leg label (hidden if clipped near viewport edges) & stroke gauge (green -> amber -> red toward 50 mm stop)
+      // D2: Per-leg label (offset cleanly outside footpad rim; hidden if clipped near viewport edges)
       if (legLabels[i]) {
-        legLabels[i].position.set(_vFoot.x + cosPhi * 0.34, _vFoot.y + 0.40, _vFoot.z + sinPhi * 0.34);
+        legLabels[i].position.set(_vFoot.x + cosPhi * 0.46, _vFoot.y + 0.44, _vFoot.z + sinPhi * 0.46);
         let inFrame = true;
         if (camera && _ndcTmp) {
           _ndcTmp.copy(legLabels[i].position).project(camera);

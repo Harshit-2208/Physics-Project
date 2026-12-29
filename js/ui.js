@@ -421,19 +421,11 @@
     document.getElementById('en-tot').textContent = `${tot.toFixed(2)} J`;
 
     const noteEl = document.getElementById('energyPhaseNote');
-    const storyEl = document.getElementById('energyStoryText');
-    if (frame.t < simFallTime) {
-      noteEl.textContent = '— Free-fall: E_g → E_k';
-      if (storyEl) storyEl.textContent = `Energy Story: Dropping from H = ${params.H.toFixed(2)} m converts gravitational potential (${frame.Eg.toFixed(2)} J) into kinetic energy (${frame.Ek.toFixed(2)} J). No spring storage or damping heat yet.`;
-    } else if (pEs > 12) {
-      noteEl.textContent = '— Compression: E_k → E_s + E_d';
-      if (storyEl) storyEl.textContent = `Energy Story: Impact kinetic energy (${frame.Ek.toFixed(2)} J left) is compressing the 4 springs (${frame.Es.toFixed(2)} J stored, ${pEs.toFixed(0)}%) while the dampers convert ${frame.Ed.toFixed(2)} J (${pEd.toFixed(0)}%) irreversibly into heat.`;
-    } else if (pEk > 5) {
-      noteEl.textContent = '— Rebound / settling';
-      if (storyEl) storyEl.textContent = `Energy Story: Stored spring energy returns as motion (${frame.Ek.toFixed(2)} J) while dampers continue dissipating heat (${frame.Ed.toFixed(2)} J, ${pEd.toFixed(0)}%) so oscillations die out.`;
-    } else {
-      noteEl.textContent = `— Settled (${pEd.toFixed(0)}% dissipated)`;
-      if (storyEl) storyEl.textContent = `Energy Story: Settled — ${frame.Ed.toFixed(2)} J (${pEd.toFixed(0)}%) of the ${tot.toFixed(2)} J drop energy was dissipated by the dampers, leaving ${frame.Es.toFixed(2)} J stored statically in the 4 compressed springs.`;
+    if (noteEl) {
+      if (frame.t < simFallTime) noteEl.textContent = '— Free-fall: E_g → E_k';
+      else if (pEs > 12) noteEl.textContent = '— Compression: E_k → E_s + E_d';
+      else if (pEk > 5) noteEl.textContent = '— Rebound / settling';
+      else noteEl.textContent = `— Settled (${pEd.toFixed(0)}% dissipated)`;
     }
   }
 
@@ -595,38 +587,37 @@
     const s = simSummary;
     if (!s || s.simError) return;
 
-    const W = params.m * params.g;
     const alphaDecay = s.b_eff / (2.0 * params.m);
     const a = simAnalytic;
     const wdStr = (a && a.omega_d !== null)
       ? `<span class="text-sky-300 font-semibold">${a.omega_d.toFixed(2)} rad/s</span> (&omega;/&omega;&#8320; = ${a.wdRatio.toFixed(3)})`
-      : `<span class="text-purple-300 font-semibold">0 rad/s (b &ge; b_c, non-oscillatory)</span>`;
+      : `<span class="text-purple-300 font-semibold">0 rad/s</span> (b &ge; b_c)`;
     const solLine = params.zeta < 0.9999
-      ? `x(t) = A&#8320;&middot;e<sup>&minus;&alpha;t</sup>cos(&omega;t + &phi;), &alpha; = b/(2m) = <span class="text-amber-300 font-semibold">${alphaDecay.toFixed(2)} s<sup>&minus;1</sup></span>, A&#8320; = <span class="text-amber-300 font-semibold">${a ? a.A0_axial_mm.toFixed(1) : '--'} mm</span>`
+      ? `x(t) = A&#8320;e<sup>&minus;&alpha;t</sup>cos(&omega;t+&phi;) &bull; &alpha; = <span class="text-amber-300 font-semibold">${alphaDecay.toFixed(2)} s<sup>&minus;1</sup></span>, A&#8320; = <span class="text-amber-300 font-semibold">${a ? a.A0_axial_mm.toFixed(1) : '--'} mm</span>`
       : (Math.abs(params.zeta - 1.0) <= 0.005
-        ? `Critically damped (b = b_c = ${s.b_crit.toFixed(1)} N&middot;s/m): x(t) = (A + Bt)e<sup>&minus;&omega;&#8320;t</sup> (&alpha; = ${alphaDecay.toFixed(2)} s<sup>&minus;1</sup>)`
-        : `Overdamped (b = ${s.b_eff.toFixed(1)} &gt; b_c = ${s.b_crit.toFixed(1)} N&middot;s/m): dual exponential decay, no oscillation`);
+        ? `x(t) = (A+Bt)e<sup>&minus;&omega;&#8320;t</sup> (critical, &alpha; = ${alphaDecay.toFixed(2)} s<sup>&minus;1</sup>)`
+        : `Overdamped dual-exponential decay (b &gt; b_c)`);
     const derivEl = document.getElementById('fbdDerivationSteps');
     if (derivEl) {
       derivEl.innerHTML =
-        `<div><span class="text-slate-400">1. Force Balance &amp; ODE (Eq. 15.23):</span> ma = &minus;bv &minus; kx &rArr; m&middot;x&Prime; + b&middot;x&prime; + k&middot;x = 0 around y_eq = mg/k_eff = ${s.y_eq_mm.toFixed(1)} mm (W = ${W.toFixed(1)} N)</div>` +
-        `<div><span class="text-slate-400">2. Stiffness &amp; Critical Damping:</span> k_eff = 4k_leg cos&sup2;&theta; = <span class="text-sky-300 font-semibold">${s.k_eff.toFixed(0)} N/m</span> &bull; b_c = &radic;(4mk_eff) = <span class="text-purple-300 font-semibold">${s.b_crit.toFixed(1)} N&middot;s/m</span> &bull; b_eff = <span class="text-purple-300 font-semibold">${s.b_eff.toFixed(1)} N&middot;s/m</span> (&zeta; = ${params.zeta.toFixed(2)})</div>` +
-        `<div><span class="text-slate-400">3. Natural Freq (Eq. 15.25):</span> &omega;&#8320; = &radic;(k_eff/m) = <span class="text-sky-300 font-semibold">${s.w0.toFixed(2)} rad/s</span></div>` +
-        `<div><span class="text-slate-400">4. Damped Freq (Eq. 15.26):</span> &omega; = &radic;(&omega;&#8320;&sup2; &minus; (b/2m)&sup2;) = ${wdStr}</div>` +
-        `<div><span class="text-slate-400">5. Solution &amp; Envelope (Eq. 15.24, Fig. 15.26):</span> ${solLine}</div>`;
+        `<div><span class="text-slate-400">1. ODE:</span> m&middot;x&Prime; + b&middot;x&prime; + k&middot;x = 0 (y_eq = ${s.y_eq_mm.toFixed(1)} mm)</div>` +
+        `<div><span class="text-slate-400">2. Stiffness / Damping:</span> k_eff = <span class="text-sky-300 font-semibold">${s.k_eff.toFixed(0)} N/m</span> &bull; b_c = <span class="text-purple-300 font-semibold">${s.b_crit.toFixed(1)}</span> &bull; b_eff = <span class="text-purple-300 font-semibold">${s.b_eff.toFixed(1)} N&middot;s/m</span></div>` +
+        `<div><span class="text-slate-400">3. Natural Freq:</span> &omega;&#8320; = &radic;(k_eff/m) = <span class="text-sky-300 font-semibold">${s.w0.toFixed(2)} rad/s</span></div>` +
+        `<div><span class="text-slate-400">4. Damped Freq:</span> &omega; = &radic;(&omega;&#8320;&sup2;&minus;(b/2m)&sup2;) = ${wdStr}</div>` +
+        `<div><span class="text-slate-400">5. Response:</span> ${solLine}</div>`;
     }
     const p1 = document.getElementById('wt-p1-stat');
-    if (p1) p1.textContent = `v₀ = ${s.vImpact.toFixed(2)} m/s (${simFallTime.toFixed(2)} s)`;
+    if (p1) p1.textContent = `v₀ = ${s.vImpact.toFixed(2)} m/s`;
     const p2 = document.getElementById('wt-p2-stat');
-    if (p2) p2.textContent = `Peak: ${s.gMax.toFixed(2)} G / ${s.yMax_mm.toFixed(1)} mm`;
+    if (p2) p2.textContent = `${s.gMax.toFixed(2)} G / ${s.yMax_mm.toFixed(1)} mm`;
     const p3 = document.getElementById('wt-p3-stat');
-    if (p3) p3.textContent = `y_eq = ${s.y_eq_mm.toFixed(1)} mm (s_eq = ${s.s_eq_mm.toFixed(1)} mm)`;
+    if (p3) p3.textContent = `y_eq = ${s.y_eq_mm.toFixed(1)} mm`;
 
     const rUnder = document.getElementById('wt-reg-under');
     const rFast = document.getElementById('wt-reg-fast');
     const rCrit = document.getElementById('wt-reg-crit');
     const rOver = document.getElementById('wt-reg-over');
-    const baseRow = 'w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border transition ';
+    const baseRow = 'w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded border transition ';
     if (rUnder && rFast && rCrit && rOver) {
       rUnder.className = baseRow + (params.zeta < 0.70 ? 'bg-amber-950/35 border-amber-500/50' : 'border-transparent hover:bg-slate-900');
       rFast.className = baseRow + (params.zeta >= 0.70 && params.zeta < 0.99 ? 'bg-sky-950/35 border-sky-500/50' : 'border-transparent hover:bg-slate-900');
@@ -1061,8 +1052,8 @@
       const card = document.getElementById(`wt-phase-${n}`);
       if (!card) return;
       card.className = n === phaseNum
-        ? 'rounded-lg border border-sky-400/70 bg-sky-950/30 p-2 transition-colors'
-        : 'rounded-lg border border-slate-800 bg-slate-950/70 p-2 transition-colors';
+        ? 'rounded-lg border border-sky-400/70 bg-sky-950/30 px-2 py-1.5 transition-colors'
+        : 'rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1.5 transition-colors';
     });
 
     const rect = forceSize || canvas.getBoundingClientRect();
@@ -1476,7 +1467,7 @@
         `<div class="bg-slate-950/90 border border-slate-800 rounded p-2"><div class="text-[10px] text-slate-400">k_leg</div><div class="text-sky-300 font-bold">${r.k_leg} N/m</div></div>` +
         `<div class="bg-slate-950/90 border border-slate-800 rounded p-2"><div class="text-[10px] text-slate-400">ζ</div><div class="text-emerald-300 font-bold">${r.zeta.toFixed(2)}</div></div>` +
         `<div class="bg-slate-950/90 border border-slate-800 rounded p-2"><div class="text-[10px] text-slate-400">k_eff / b_crit</div><div class="text-slate-200 font-bold">${r.k_eff.toFixed(0)} / ${r.b_crit.toFixed(1)}</div></div>` +
-        `<div class="bg-slate-950/90 border border-slate-800 rounded p-2"><div class="text-[10px] text-slate-400">Analytic Load / Stroke</div><div class="text-amber-300 font-bold">${r.peakG.toFixed(1)} G / ${r.stroke_mm.toFixed(1)} mm</div></div>` +
+        `<div class="bg-slate-950/90 border border-slate-800 rounded p-2"><div class="text-[10px] text-slate-400">Analytic Load / Stroke</div><div class="text-amber-300 font-bold">${r.peakG.toFixed(2)} G / ${r.stroke_mm.toFixed(1)} mm</div></div>` +
       `</div>` +
       `<div class="text-[11px] font-mono-tech text-slate-400 mt-1.5">b_eff = ζ·b_crit = ${r.zeta.toFixed(2)} × ${r.b_crit.toFixed(1)} = <span class="text-purple-300">${r.b_eff.toFixed(1)} N·s/m</span> (at θ = ${inp.thetaDeg}°)</div>` +
       `<div class="mt-1.5 px-2 py-1 rounded border font-mono-tech text-[11px] ${simOk ? 'bg-emerald-950/30 border-emerald-500/35 text-emerald-200' : 'bg-amber-950/30 border-amber-500/35 text-amber-200'}">` +
@@ -1539,16 +1530,16 @@
       ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
 
-    ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 10.5px "JetBrains Mono", monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`${maxG.toFixed(0)} G`, padL - 5, padT + 8);
     ctx.fillText(`${ds.gLimit.toFixed(0)} G`, padL - 5, fy1 + 4);
     ctx.fillText('0 G', padL - 5, padT + ph + 3);
     ctx.textAlign = 'center';
-    ctx.fillText(`Max Axial Stroke [mm] (limit ${ds.maxStrokeMm} mm)`, padL + pw / 2, h - 7);
+    ctx.fillText(`Stroke [mm] (limit ${ds.maxStrokeMm} mm)`, padL + pw / 2, h - 7);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#94a3b8'; ctx.font = '10px "JetBrains Mono", monospace';
-    ctx.fillText('Blue=Current • Green=Recommended (Analytic §15.5)', padL + 4, padT + 10);
+    ctx.fillText('Blue=Current • Green=Recommended', padL + 4, padT + 10);
     ctx.restore();
   }
 
@@ -1566,7 +1557,7 @@
     const w = rect.width, h = rect.height;
     ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, w, h);
 
-    const padL = 46, padR = 46, padT = 18, padB = 26;
+    const padL = 48, padR = 52, padT = 18, padB = 26;
     const pw = w - padL - padR, ph = h - padT - padB;
     const maxG = Math.max(25, ...sweep.map(d => d.peakG)) * 1.1;
     const maxS = Math.max(50, ...sweep.map(d => d.stroke_mm)) * 1.1;
@@ -1600,7 +1591,7 @@
     ctx.fillText(`${maxS.toFixed(0)} mm`, padL + pw + 5, padT + 8);
     ctx.fillText('0 mm', padL + pw + 5, padT + ph + 3);
     ctx.fillStyle = '#cbd5e1'; ctx.textAlign = 'center';
-    ctx.fillText(`Leg Angle θ (15°–55°) • Current: ${params.thetaDeg}°`, padL + pw / 2, h - 7);
+    ctx.fillText(`Leg Angle θ (15°–55°) • θ=${params.thetaDeg}°`, padL + pw / 2, h - 7);
     ctx.restore();
   }
 
@@ -1742,7 +1733,7 @@
     const kFull = parseFloat(document.getElementById('sc-k-full')?.value || 150000);
     const sc = P.computeFroudeScaling({ mFull, vFull, kFull, g: params.g });
     const autoOn = Boolean(document.getElementById('chkAutoScale')?.checked);
-    outEl.textContent = `${autoOn ? '✓ Auto-synced' : 'Preview'} 1:10 Froude (g=${params.g}): m = ${sc.mModel.toFixed(2)} kg, v₀ = ${sc.vModel.toFixed(2)} m/s (H = ${sc.hModel.toFixed(3)} m), k_leg = ${sc.kModel.toFixed(0)} N/m`;
+    outEl.textContent = `${autoOn ? '✓ Auto-synced' : '1:10 Froude'}: m=${sc.mModel.toFixed(2)} kg, v₀=${sc.vModel.toFixed(2)} m/s (H=${sc.hModel.toFixed(3)} m), k=${sc.kModel.toFixed(0)} N/m`;
   }
 
   // =========================================================================
@@ -2371,7 +2362,7 @@
       if (params.useCrushCore) { runSimulation(); triggerDrop(); }
     });
 
-    // Opt-in 1:10 Froude Scaling Helper (with optional live Auto-apply)
+    // Compact 1:10 Froude Scaling Helper (optional live auto-apply)
     ['sc-m-full', 'sc-v-full', 'sc-k-full'].forEach(id => {
       document.getElementById(id)?.addEventListener('input', () => {
         if (document.getElementById('chkAutoScale')?.checked) applyFroudeScalingFromInputs(true);
