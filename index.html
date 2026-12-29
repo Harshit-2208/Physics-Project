@@ -255,20 +255,23 @@
             <legend class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">Damping &amp; Mission Presets</legend>
             <div class="grid grid-cols-2 gap-1.5">
               <button type="button" data-demo="earth-under" class="px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-semibold transition text-left">
-                Earth Underdamped<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=0.15</span>
+                Underdamped<span class="block font-mono-tech text-[10px] opacity-80">b &lt; b_c &bull; &zeta;=0.15</span>
               </button>
-              <button type="button" data-demo="earth-fast" class="px-2 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold transition text-left">
-                Earth Fast-Settle<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=0.80</span>
+              <button type="button" data-demo="earth-crit" class="px-2 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold transition text-left">
+                Critically Damped<span class="block font-mono-tech text-[10px] opacity-80">b = b_c &bull; &zeta;=1.00</span>
               </button>
               <button type="button" data-demo="earth-over" class="px-2 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 text-[11px] font-semibold transition text-left">
-                Earth Overdamped<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=1.40</span>
+                Overdamped<span class="block font-mono-tech text-[10px] opacity-80">b &gt; b_c &bull; &zeta;=1.40</span>
               </button>
-              <button type="button" data-demo="mars-fast" class="px-2 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[11px] font-semibold transition text-left">
-                Mars Fast-Settle<span class="block font-mono-tech text-[10px] opacity-80">3.71 m/s&sup2; &bull; &zeta;=0.80</span>
+              <button type="button" data-demo="earth-fast" class="px-2 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 text-[11px] font-semibold transition text-left">
+                Earth Fast-Settle<span class="block font-mono-tech text-[10px] opacity-80">9.81 m/s&sup2; &bull; &zeta;=0.80</span>
+              </button>
+              <button type="button" data-demo="mars-fast" class="col-span-2 px-2 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[11px] font-semibold transition text-left flex items-center justify-between gap-2">
+                <span>Mars Fast-Settle</span><span class="font-mono-tech text-[10px] opacity-80">3.71 m/s&sup2; &bull; &zeta;=0.80</span>
               </button>
             </div>
             <p class="text-[10px] text-slate-400 leading-snug">
-              Sets level drop (m=1.5 kg, H=0.30 m, k=1500 N/m, &theta;=35&deg;) for apples-to-apples comparisons.
+              Sets level drop (m=1.5 kg, H=0.30 m, k=1500 N/m, &theta;=35&deg;) to compare all three &sect;15.5 regimes against b_c = &radic;(4mk).
             </p>
           </fieldset>
 
@@ -308,10 +311,21 @@
 
             <div>
               <div class="flex justify-between items-baseline text-xs mb-0.5 gap-2">
-                <label for="sl-zeta" class="text-slate-300 font-medium" title="Dimensionless damping ratio zeta = b_eff / b_crit (<1 underdamped, =1 critical, >1 overdamped)">Damping Ratio (<span class="font-mono-tech sym-tip">&zeta;</span>, -)</label>
+                <label for="sl-zeta" class="text-slate-300 font-medium" title="Dimensionless damping ratio zeta = b_eff / b_crit (0 undamped, <1 underdamped, =1 critical, >1 overdamped)">Damping Ratio (<span class="font-mono-tech sym-tip">&zeta;</span>, -)</label>
                 <span id="val-zeta" class="font-mono-tech text-sky-400 font-semibold shrink-0">0.70</span>
               </div>
-              <input id="sl-zeta" type="range" min="0.05" max="1.50" step="0.05" value="0.70">
+              <input id="sl-zeta" type="range" min="0.00" max="3.00" step="0.05" value="0.70">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center text-xs mb-0.5 gap-2">
+                <label for="sl-beff" class="text-slate-300 font-medium" title="Effective vertical viscous damping coefficient b_eff = zeta * b_crit [N*s/m]; synced with zeta">Effective Damping (<span class="font-mono-tech sym-tip">b_eff</span>, N&middot;s/m)</label>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <input id="num-beff" type="number" min="0" max="500" step="1" value="108.8" aria-label="Effective damping coefficient in N s per m" class="w-20 rounded bg-slate-950 border border-slate-700 px-1.5 py-0.5 font-mono-tech text-[11px] text-purple-300 text-right">
+                  <span id="val-beff" class="font-mono-tech text-[10px] text-slate-400">N&middot;s/m</span>
+                </div>
+              </div>
+              <input id="sl-beff" type="range" min="0" max="466.3" step="1" value="108.8">
             </div>
 
             <div class="border-t border-slate-800/80 pt-2.5">
@@ -421,6 +435,21 @@
           <div id="tel-dyn-tip" class="text-[10px] font-mono-tech text-sky-300 leading-tight mt-0.5">Dyn max |&phi;&minus;&alpha;|: --</div>
           <div id="tel-alpha-note" class="text-[10px] text-slate-400 leading-tight mt-0.5">Static check + dynamic impact check</div>
         </div>
+        <div id="card-settle" class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 transition-colors" title="Elapsed time from touchdown until the lander comes to rest (speed < 4 mm/s held for 0.18 s)">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Settling Time</div>
+          <div id="tel-settle" class="text-sm sm:text-base font-bold font-mono-tech text-sky-300 mt-0.5">--</div>
+          <div class="text-[10px] text-slate-400 leading-tight mt-0.5">post-touchdown [s]</div>
+        </div>
+        <div id="card-rebounds" class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 transition-colors" title="Number of full airborne rebounds (> 1.5 mm clear of ground) after initial touchdown">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Rebound Count</div>
+          <div id="tel-rebounds" class="text-sm sm:text-base font-bold font-mono-tech text-emerald-400 mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400 leading-tight mt-0.5">airborne bounces</div>
+        </div>
+        <div id="card-reb-height" class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 col-span-2 sm:col-span-1 transition-colors" title="Maximum vertical footpad clearance above ground during any rebound [mm]">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Max Rebound Ht</div>
+          <div id="tel-reb-height" class="text-sm sm:text-base font-bold font-mono-tech text-emerald-400 mt-0.5">0.0 mm</div>
+          <div class="text-[10px] text-slate-400 leading-tight mt-0.5">peak clearance [mm]</div>
+        </div>
       </div>
 
       <!-- A1–A8, A12: Interactive Free Body Diagram (FBD), 3 Views, 5 Snapshots, EOM Derivation & PNG >= 2400px -->
@@ -506,8 +535,22 @@
 
           <!-- A6: Step-by-Step Equation of Motion Derivation with Live Substituted Numbers -->
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px]">
-            <h3 class="font-bold uppercase tracking-wider text-sky-300 text-[10px]">Step-by-Step Equation of Motion (&sect;15.5, Live Numbers)</h3>
+            <h3 class="font-bold uppercase tracking-wider text-sky-300 text-[10px]">OpenStax &sect;15.5 Equations &amp; Live Derivation (Eq. 15.23&ndash;15.26)</h3>
             <div id="fbdDerivationSteps" class="font-mono-tech text-[11px] text-slate-300 space-y-1 leading-snug"></div>
+          </div>
+
+          <!-- Check Your Understanding 15.5 Concept Note -->
+          <div class="bg-sky-950/20 border border-sky-500/30 rounded-lg p-2.5 space-y-1 text-[11px] text-slate-300 leading-snug">
+            <div class="font-bold text-sky-300 uppercase tracking-wider text-[10px]">Check Your Understanding 15.5 &mdash; Why Damping Matters</div>
+            <p class="text-slate-300/90">
+              <strong>Why undamped SHM is rare:</strong> Real mechanisms always lose mechanical energy to joint friction, fluid viscosity, air drag, and structural hysteresis, so free oscillations naturally decay.
+            </p>
+            <p class="text-slate-300/90">
+              <strong>Why damping is engineered into landing gear:</strong> Without intentional damping (<code>b &approx; 0</code>), a spacecraft bounces repeatedly and risks tipping; tuning <code>b</code> near critical damping <code>b_c = &radic;(4mk)</code> dissipates kinetic energy rapidly with zero bounce while controlling peak G-load.
+            </p>
+            <p class="text-slate-400 text-[10.5px]">
+              <strong>Gravity &amp; equilibrium:</strong> Constant weight <code>mg</code> shifts the static rest deflection by <code>y_eq = mg / k_eff</code>, while the shifted coordinate <code>u = y &minus; y_eq</code> still obeys the exact homogeneous ODE <code>m&middot;u&Prime; + b&middot;u&prime; + k&middot;u = 0</code> (Eq. 15.23) with identical <code>&omega;&#8320;</code> and <code>&omega;</code>.
+            </p>
           </div>
 
           <!-- 3-Phase Cards & A12 Damping Regimes -->
@@ -540,15 +583,19 @@
               </div>
               <div class="space-y-1 text-[11px]">
                 <button id="wt-reg-under" type="button" data-zeta="0.15" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
-                  <span class="font-mono-tech text-amber-300 shrink-0 font-semibold">Underdamped (&zeta;=0.15)</span>
+                  <span class="font-mono-tech text-amber-300 shrink-0 font-semibold">Underdamped (&zeta;=0.15, b&lt;b_c)</span>
                   <span class="text-slate-400 text-right">Low peak load (10.5 G) but rebounds &amp; risks tip-over on slopes.</span>
                 </button>
                 <button id="wt-reg-fast" type="button" data-zeta="0.80" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
-                  <span class="font-mono-tech text-emerald-300 shrink-0 font-semibold">Near-Critical (&zeta;=0.80)</span>
-                  <span class="text-slate-400 text-right">Engineering sweet spot: zero bounce, fast settle, moderate load (20.5 G).</span>
+                  <span class="font-mono-tech text-sky-300 shrink-0 font-semibold">Near-Critical (&zeta;=0.80)</span>
+                  <span class="text-slate-400 text-right">Engineering sweet spot: zero bounce, fast settle, moderate load (20.6 G).</span>
+                </button>
+                <button id="wt-reg-crit" type="button" data-zeta="1.00" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
+                  <span class="font-mono-tech text-emerald-300 shrink-0 font-semibold">Critically Damped (&zeta;=1.00, b=b_c)</span>
+                  <span class="text-slate-400 text-right">Textbook &sect;15.5 boundary (&omega;=0): zero oscillation, fastest non-oscillatory return.</span>
                 </button>
                 <button id="wt-reg-over" type="button" data-zeta="1.40" class="w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border border-transparent hover:bg-slate-900 transition">
-                  <span class="font-mono-tech text-purple-300 shrink-0 font-semibold">Overdamped (&zeta;=1.40)</span>
+                  <span class="font-mono-tech text-purple-300 shrink-0 font-semibold">Overdamped (&zeta;=1.40, b&gt;b_c)</span>
                   <span class="text-slate-400 text-right">No bounce, short stroke, but viscous shock b_eff&middot;v&#8320; spikes load to 35.9 G.</span>
                 </button>
               </div>
@@ -635,10 +682,14 @@
       <!-- Synchronized 2D Plots -->
       <div class="grid grid-cols-1 gap-3">
         <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
-          <div class="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
             <span class="text-xs font-bold text-slate-100">Axial Strut Stroke s(t) [mm]</span>
-            <div class="flex items-center gap-2 text-[11px] font-mono-tech">
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
               <span class="text-slate-300">--- Analytic</span>
+              <label class="inline-flex items-center gap-1 cursor-pointer text-amber-300" title="Toggle OpenStax Fig. 15.26 exponential decay envelope s_eq ± A0·e^(-(b/2m)t) for underdamped runs">
+                <input id="chkShowEnvelope" type="checkbox" checked class="w-3 h-3 accent-amber-400">
+                <span>Envelope (Fig. 15.26)</span>
+              </label>
               <span class="text-rose-400 font-semibold">--- 50 mm Stop</span>
               <button id="btnExportPlotY" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[10px]">&#8681; PNG</button>
             </div>
@@ -692,26 +743,26 @@
             </div>
 
             <div class="xl:col-span-4 bg-slate-950/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5 text-[11px] text-slate-400">
-              <div class="font-bold text-slate-200">Why Simulated &ne; Linear Analytic at Large Stroke</div>
+              <div class="font-bold text-slate-200">Small-Damping Limit &amp; Large-Stroke Note</div>
               <p>
-                On level drops with &zeta; = 0.15, the load-factor gap grows with stroke (~3% at 15 mm, ~5% at 20 mm, ~9% at 34 mm). A <strong>likely explanation</strong> (not formally proven here) is that the 4-leg simulator tracks the true changing strut inclination as the leg compresses, whereas the textbook linear ODE assumes constant <code>s &approx; y&middot;cos(&theta;)</code>.
+                <strong>Small-damping limit (Eq. 15.26):</strong> At low damping (<code>b &ll; b_c</code>, <code>&zeta; &le; 0.15</code>), <code>&omega;/&omega;&#8320; = &radic;(1&minus;&zeta;&sup2;) &approx; 0.99</code>, so period and frequency barely shift; at larger <code>b</code> (e.g. <code>&zeta; = 0.80</code>), frequency drops sharply (<code>&omega;/&omega;&#8320; = 0.60</code>) until <code>&omega; = 0</code> at <code>b = b_c</code>.
               </p>
-              <p class="text-[10px] text-slate-500">
-                Also note: near &zeta; &approx; 0.70, the linear ODE briefly predicts tensile reaction (F &lt; 0), which the one-way ground contact clamp (F &ge; 0) removes.
+              <p class="text-[10px] text-slate-400">
+                <strong>Large-stroke nonlinearity:</strong> Above ~20 mm stroke, the 4-leg simulator tracks the true changing strut angle while linear &sect;15.5 assumes constant <code>s &approx; y&middot;cos(&theta;)</code>. Near <code>&zeta; &approx; 0.70</code>, brief linear tension (<code>F &lt; 0</code>) is clamped by unilateral ground contact (<code>F &ge; 0</code>).
               </p>
             </div>
           </div>
         </div>
       </details>
 
-      <!-- Task 4b: Preset Overlay Comparison (ζ = 0.15, 0.80, 1.40) -->
+      <!-- Task 4b: Preset Overlay Comparison (Fig. 15.27: ζ = 0.15, 1.00, 1.40) -->
       <details id="secPresetOverlay" class="panel-disclosure">
-        <summary>Preset Overlay <span class="normal-case">(&zeta; = 0.15 / 0.80 / 1.40)</span></summary>
+        <summary>Preset Overlay <span class="normal-case">(&zeta; = 0.15 / 1.00 / 1.40 &bull; Fig. 15.27)</span></summary>
         <div class="px-3.5 pb-3.5 pt-1 space-y-3 text-xs">
           <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono-tech">
-            <span class="text-amber-300">&#9644; Underdamped (&zeta;=0.15)</span>
-            <span class="text-emerald-300">&#9644; Fast-Settle (&zeta;=0.80)</span>
-            <span class="text-purple-300">&#9644; Overdamped (&zeta;=1.40)</span>
+            <span class="text-amber-300">&#9644; Underdamped (&zeta;=0.15, b&lt;b_c)</span>
+            <span class="text-emerald-300">&#9644; Critically Damped (&zeta;=1.00, b=b_c)</span>
+            <span class="text-purple-300">&#9644; Overdamped (&zeta;=1.40, b&gt;b_c)</span>
             <span class="text-rose-400">--- Limit</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -930,6 +981,22 @@
           </div>
         </div>
       </details>
+
+      <!-- OpenStax §15.5 Attribution Footer -->
+      <footer id="openstaxFooter" class="bg-slate-900/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-[11px] text-slate-400 leading-relaxed space-y-1">
+        <div>
+          <strong class="text-slate-200">Physics Reference &amp; Attribution:</strong> Adapted from
+          <a href="https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline">
+            OpenStax <em>University Physics Volume 1</em>, Section 15.5: Damped Oscillations
+          </a>
+          (Eq. 15.23&ndash;15.26, Fig. 15.26&ndash;15.27), Rice University.
+        </div>
+        <div class="text-[10px] text-slate-400/90">
+          Educational simulator content licensed under
+          <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer" class="text-emerald-300 hover:text-emerald-200 underline">CC-BY-NC-SA 4.0</a>
+          (OpenStax source textbook licensed under CC BY 4.0). All units SI: kg, N/m, N&middot;s/m, m, mm, s, rad/s, J, G.
+        </div>
+      </footer>
 
     </aside>
   </main>

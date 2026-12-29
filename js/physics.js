@@ -80,9 +80,10 @@
 
   const DEMO_PRESETS = Object.freeze({
     'earth-under': { label: 'Earth Underdamped (ζ=0.15)', overrides: { env: 'earth', g: 9.81, zeta: 0.15 } },
-    'earth-fast': { label: 'Earth Fast-Settle (ζ=0.80)', overrides: { env: 'earth', g: 9.81, zeta: 0.80 } },
-    'earth-over': { label: 'Earth Overdamped (ζ=1.40)', overrides: { env: 'earth', g: 9.81, zeta: 1.40 } },
-    'mars-fast': { label: 'Mars Fast-Settle (3.71 m/s², ζ=0.80)', overrides: { env: 'mars', g: 3.71, zeta: 0.80 } }
+    'earth-crit':  { label: 'Earth Critically Damped (ζ=1.00, b=b_c)', overrides: { env: 'earth', g: 9.81, zeta: 1.00 } },
+    'earth-fast':  { label: 'Earth Fast-Settle (ζ=0.80)', overrides: { env: 'earth', g: 9.81, zeta: 0.80 } },
+    'earth-over':  { label: 'Earth Overdamped (ζ=1.40)', overrides: { env: 'earth', g: 9.81, zeta: 1.40 } },
+    'mars-fast':   { label: 'Mars Fast-Settle (3.71 m/s², ζ=0.80)', overrides: { env: 'mars', g: 3.71, zeta: 0.80 } }
   });
 
   const RUNAWAY_LIMITS = Object.freeze({
@@ -194,7 +195,7 @@
           yMax_mm: NaN, gMax: NaN, alpha_max: NaN, staticTipMarginDeg: NaN,
           maxRelTiltDeg: NaN, dynTipMarginDeg: NaN, tippedDynamicallyBelowStatic: false,
           maxSink_mm: 0, maxPlastic_mm: 0, splaySlipped: false,
-          strokeFail: false, gFail: false, bounced: false, tippedOver: false,
+          strokeFail: false, gFail: false, bounced: false, reboundCount: 0, maxReboundHeight_mm: 0, tippedOver: false,
           isDynamic2D: false, settled: false, simDuration: 0, settleElapsed: 0,
           energyClosurePct: NaN, splay: computeSplayMargin(params),
           passedAll: false, simError: true, simErrorMsg
@@ -305,6 +306,9 @@
     const legTouchTimes = [null, null, null, null];
 
     let sMax_m = 0.0;
+    let firstPeakS_m = 0.0;
+    let tFirstPeakS = tFallEst;
+    let firstPeakLocked = false;
     let gMax = 0.0;
     let tPeakG = tFallEst;
     let tPeakS = tFallEst;
@@ -314,6 +318,9 @@
     let maxPlastic_m = 0.0;
     let splaySlipped = false;
     let bounced = false;
+    let inAirRebound = false;
+    let reboundCount = 0;
+    let maxReboundHeight_m = 0.0;
     let bottomedOut = false;
     let hasTouched = false;
     let chassisHit = false;
@@ -596,9 +603,19 @@
           }
         }
 
-        if (hasTouched && !anyLegContact && !chassisHit && !tippedOver && maxPen < -MODEL_CONSTANTS.bounceClearanceM) {
-          bounced = true;
-          if (tRebound === null) tRebound = t;
+        if (hasTouched && !anyLegContact && !chassisHit && !tippedOver) {
+          const clearanceM = Math.max(0.0, -maxPen);
+          if (clearanceM > MODEL_CONSTANTS.bounceClearanceM) {
+            bounced = true;
+            if (tRebound === null) tRebound = t;
+            if (!inAirRebound) {
+              inAirRebound = true;
+              reboundCount++;
+            }
+            if (clearanceM > maxReboundHeight_m) maxReboundHeight_m = clearanceM;
+          }
+        } else if (anyLegContact || stepChassisHit) {
+          inAirRebound = false;
         }
 
         const F_total = Math.hypot(Fx_tot, Fy_tot);
@@ -613,6 +630,14 @@
 
         const newPeakS = maxStrokeStep > sMax_m;
         if (newPeakS) { sMax_m = maxStrokeStep; tPeakS = t; }
+        if (hasTouched && !firstPeakLocked) {
+          if (anyLegContact && maxStrokeStep >= firstPeakS_m) {
+            firstPeakS_m = maxStrokeStep;
+            tFirstPeakS = t;
+          } else if (firstPeakS_m > 0.0005 && (!anyLegContact || maxStrokeStep < firstPeakS_m * 0.92)) {
+            firstPeakLocked = true;
+          }
+        }
         const newPeakG = gLoad > gMax;
         if (newPeakG) { gMax = gLoad; tPeakG = t; }
 
@@ -768,25 +793,42 @@
       const s_eq_mm = y_eq_mm * cosT;
       const splay = computeSplayMargin(params);
 
-      // Estimate simulated damped frequency omega_d (rad/s) for underdamped runs (zeta < 1)
+      // Estimate simulated in-contact damped frequency omega_d (rad/s) for underdamped runs (zeta < 1)
+      // Strictly excludes airborne bounce intervals so low-zeta runs accurately reflect the small-damping limit (omega_d ≈ omega_0)
       let simOmegaD = null;
       if (!simError && zeta < 0.999 && simData.length > 6) {
-        const postTd = simData.filter(f => f.t >= tTouchdown && f.inContact);
-        const peaks = [];
-        for (let i = 1; i < postTd.length - 1; i++) {
-          if (postTd[i].y_m > postTd[i - 1].y_m && postTd[i].y_m >= postTd[i + 1].y_m && postTd[i].y_m > 0.001) {
-            peaks.push(postTd[i].t);
+        // Collect consecutive in-contact frames from the FIRST continuous contact interval after touchdown
+        const firstContactSeg = [];
+        for (let i = 0; i < simData.length; i++) {
+          const f = simData[i];
+          if (f.t < tTouchdown - 1e-6) continue;
+          if (f.inContact) {
+            firstContactSeg.push(f);
+          } else if (firstContactSeg.length > 0) {
+            break; // stop before airborne ballistic gap
           }
         }
-        if (peaks.length >= 2 && (peaks[1] - peaks[0]) > 0.01) {
-          simOmegaD = (2.0 * Math.PI) / (peaks[1] - peaks[0]);
-        } else if (peaks.length === 1) {
-          // Single-peak underdamped run (e.g. zeta = 0.70-0.80): infer omega_d from first-peak timing
-          // For y(0)=0, y'(0)=v0, first peak occurs at tan(wd*tp) = wd*v0 / (zeta*w0*v0 + g*(1 - 2*zeta^2))
-          const tp = peaks[0] - tTouchdown;
-          if (tp > 0.003) {
+        const segPeaks = [];
+        for (let i = 1; i < firstContactSeg.length - 1; i++) {
+          if (
+            firstContactSeg[i].y_m > firstContactSeg[i - 1].y_m &&
+            firstContactSeg[i].y_m >= firstContactSeg[i + 1].y_m &&
+            firstContactSeg[i].y_m > 0.0005
+          ) {
+            segPeaks.push(firstContactSeg[i].t);
+          }
+        }
+        if (segPeaks.length >= 2 && (segPeaks[1] - segPeaks[0]) > 0.01) {
+          // Direct peak-to-peak measurement within continuous contact (e.g., non-bouncing multi-cycle SHM)
+          simOmegaD = (2.0 * Math.PI) / (segPeaks[1] - segPeaks[0]);
+        } else {
+          // Single-peak contact cycle (bouncing run or near-critical settle):
+          // Infer in-contact omega_d from exact dt=1e-4 s first-peak timing tp = tFirstPeakS - tTouchdown
+          // Exact §15.5 peak condition for y(0)=0, y'(0)=v0: tan(wd*tp) = wd*v0 / (zeta*w0*v0 - g)
+          const tp = tFirstPeakS - tTouchdown;
+          if (tp > 0.002) {
             const wdNom = w0 * Math.sqrt(Math.max(1e-6, 1.0 - zeta * zeta));
-            const phaseEst = Math.atan2(wdNom * vTdSpeed, zeta * w0 * vTdSpeed + g);
+            const phaseEst = Math.atan2(wdNom * vTdSpeed, zeta * w0 * vTdSpeed - g);
             if (phaseEst > 0.05) simOmegaD = phaseEst / tp;
           }
         }
@@ -827,6 +869,8 @@
         strokeFail,
         gFail,
         bounced: !simError && bounced,
+        reboundCount: simError ? 0 : reboundCount,
+        maxReboundHeight_mm: simError ? 0 : (maxReboundHeight_m * 1000.0),
         tippedOver: !simError && tippedOver,
         isDynamic2D,
         settled: !simError && settled,
@@ -850,10 +894,20 @@
       const theta = degToRad(thetaDeg);
       const cosT = Math.cos(theta);
       const k_eff = 4.0 * k_leg * cosT * cosT;
+      const b_crit = Math.sqrt(4.0 * m * k_eff);
+      const b_eff = zeta * b_crit;
       const w0 = Math.sqrt(k_eff / m);
       const v0 = Math.sqrt(2.0 * g * H);
       const yEq = g / (w0 * w0);
-      const omega_d = zeta < 1.0 ? w0 * Math.sqrt(Math.max(0, 1.0 - zeta * zeta)) : null;
+      const alpha = b_eff / (2.0 * m); // Decay constant alpha = b/(2m) = zeta * w0 (Eq. 15.24)
+      const isUnderdamped = zeta < 0.9999;
+      const omega_d = isUnderdamped ? w0 * Math.sqrt(Math.max(0, 1.0 - zeta * zeta)) : null;
+      const wdRatio = omega_d !== null ? (omega_d / w0) : 0.0;
+      const A_eq = -yEq;
+      const B_eq = isUnderdamped ? ((v0 + zeta * w0 * A_eq) / Math.max(1e-9, omega_d)) : 0.0;
+      const A0_m = isUnderdamped ? Math.hypot(A_eq, B_eq) : 0.0;
+      const A0_axial_mm = A0_m * cosT * 1000.0;
+      const phiRad = isUnderdamped ? Math.atan2(-B_eq, A_eq) : 0.0;
 
       const reasons = [];
       if (Math.abs(slopeDeg) > 0.01) reasons.push(`slope α = ${slopeDeg}° ≠ 0`);
@@ -907,6 +961,9 @@
       const series = [];
       const plotStride = Math.max(1, Math.floor(nFine / 220));
 
+      const y_eq_mm = yEq * 1000.0;
+      const s_eq_mm = y_eq_mm * cosT;
+
       // NOTE on Large-Stroke Geometric Nonlinearity:
       // The closed-form §15.5 ODE assumes constant strut angle (s ≈ y * cos(theta)).
       // In the 4-leg simulator, strut inclination increases as the leg compresses, lowering
@@ -923,13 +980,18 @@
         if (i % plotStride === 0 || i === nFine) {
           // Clamp brief linear-ODE tension dip (Fn < 0 without actual lift-off) cleanly at 0 mm
           const sPlotMm = (!analyticBounce && Fn < 0) ? Math.max(0, y * cosT * 1000.0) : (y * cosT * 1000.0);
-          series.push({ t: tStart + tau, s_mm: sPlotMm, gLoad: G });
+          const envAmpMm = isUnderdamped ? (A0_axial_mm * Math.exp(-alpha * tau)) : 0.0;
+          series.push({
+            t: tStart + tau,
+            s_mm: sPlotMm,
+            gLoad: G,
+            envUpper_mm: isUnderdamped ? (s_eq_mm + envAmpMm) : null,
+            envLower_mm: isUnderdamped ? (s_eq_mm - envAmpMm) : null
+          });
         }
       }
 
       const peakStroke_mm = maxY * cosT * 1000.0;
-      const y_eq_mm = yEq * 1000.0;
-      const s_eq_mm = y_eq_mm * cosT;
       const largeStrokeNonlinear = peakStroke_mm > 20.0;
       const pctErr = (simV, anaV) => (!Number.isFinite(simV) || !Number.isFinite(anaV) || Math.abs(anaV) < 1e-9)
         ? NaN
@@ -942,7 +1004,11 @@
         peakStroke_mm,
         y_eq_mm,
         s_eq_mm,
+        alpha,
+        A0_axial_mm,
+        phiRad,
         omega_d,
+        wdRatio,
         linearTension,
         largeStrokeNonlinear,
         bounced: analyticBounce,
@@ -1054,9 +1120,9 @@
 
     function computePresetComparison(baseParams) {
       const regimes = [
-        { zeta: 0.15, label: 'Underdamped (ζ=0.15)', color: '#f59e0b' },
-        { zeta: 0.80, label: 'Fast-Settle (ζ=0.80)', color: '#34d399' },
-        { zeta: 1.40, label: 'Overdamped (ζ=1.40)', color: '#c084fc' }
+        { zeta: 0.15, label: 'Underdamped (ζ=0.15, b < b_c)', color: '#f59e0b' },
+        { zeta: 1.00, label: 'Critically Damped (ζ=1.00, b = b_c)', color: '#34d399' },
+        { zeta: 1.40, label: 'Overdamped (ζ=1.40, b > b_c)', color: '#c084fc' }
       ];
       return regimes.map(reg => {
         const p = Object.assign({}, baseParams, {

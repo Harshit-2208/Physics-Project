@@ -29,6 +29,7 @@
   let explainStepIdx = 0;
   let posterViewActive = false;
   let showVectors3D = true;
+  let showEnvelope = true;
   let plotHoverT = null;
   let lastDesignResult = null;
   let lastPresetComp = null;
@@ -151,7 +152,7 @@
         errBanner.hidden = false;
         errBanner.textContent = `✕ Simulation error: ${simErrorMsg}`;
       }
-      ['tel-w0', 'tel-bcrit', 'tel-ymax', 'tel-gmax', 'tel-alpha'].forEach(id => {
+      ['tel-w0', 'tel-bcrit', 'tel-ymax', 'tel-gmax', 'tel-alpha', 'tel-settle', 'tel-rebounds', 'tel-reb-height'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = 'ERR';
       });
@@ -241,6 +242,32 @@
     document.getElementById('tel-alpha').textContent = `${s.alpha_max.toFixed(1)}°`;
     document.getElementById('plotGLimitLegend').textContent = `--- ${params.gLimit.toFixed(1)} G Limit`;
 
+    // Main touchdown metrics: settling time, rebound count, max rebound height
+    const elSettle = document.getElementById('tel-settle');
+    if (elSettle) {
+      elSettle.textContent = s.settled ? `${s.settleElapsed.toFixed(2)} s` : `>${s.settleElapsed.toFixed(2)} s`;
+      elSettle.className = s.settled
+        ? 'text-sm sm:text-base font-bold font-mono-tech text-sky-300 mt-0.5'
+        : 'text-sm sm:text-base font-bold font-mono-tech text-amber-300 mt-0.5';
+    }
+    const elRebCnt = document.getElementById('tel-rebounds');
+    if (elRebCnt) {
+      const cnt = s.reboundCount || 0;
+      elRebCnt.textContent = `${cnt}`;
+      elRebCnt.className = cnt > 0
+        ? 'text-sm sm:text-base font-bold font-mono-tech text-amber-300 mt-0.5'
+        : 'text-sm sm:text-base font-bold font-mono-tech text-emerald-400 mt-0.5';
+    }
+    const elRebHt = document.getElementById('tel-reb-height');
+    if (elRebHt) {
+      const ht = s.maxReboundHeight_mm || 0;
+      elRebHt.textContent = `${ht.toFixed(1)} mm`;
+      elRebHt.className = ht > 1.5
+        ? 'text-sm sm:text-base font-bold font-mono-tech text-amber-300 mt-0.5'
+        : 'text-sm sm:text-base font-bold font-mono-tech text-emerald-400 mt-0.5';
+    }
+    syncBeffControls();
+
     // Energy closure badge (< 2% pass)
     const enClosure = document.getElementById('en-closure');
     if (enClosure) {
@@ -317,8 +344,11 @@
       'Axial strut stroke limit 50 mm; stiff mechanical end stop (k_stop = 80 kN/m, damping ratio 0.65) engages past 50 mm.');
     setCritPill('crit-gload', 'Load Factor', !s.gFail, `${s.gMax.toFixed(2)}/${params.gLimit.toFixed(1)} G`, false,
       'Total ground-reaction force divided by m·9.81 (includes 1 G static weight at rest and ground friction).');
-    setCritPill('crit-bounce', 'Bounce', !s.bounced, s.bounced ? 'Bounced' : 'None', true,
-      'Chosen threshold (not a physical limit): all 4 legs > 1.5 mm clear of the ground after initial contact.');
+    const bounceTxt = s.bounced
+      ? `${s.reboundCount || 1}× (${(s.maxReboundHeight_mm || 0).toFixed(0)} mm)`
+      : 'None';
+    setCritPill('crit-bounce', 'Bounce', !s.bounced, bounceTxt, true,
+      'Chosen threshold (not a physical limit): all 4 legs > 1.5 mm clear of the ground after initial contact. Shows rebound count and peak rebound height.');
     setCritPill('crit-tip', 'Stability', !s.tippedOver, s.tippedOver ? 'Tipped' : 'Upright', false,
       'Chosen tip-over thresholds: relative tilt > 48°, chassis contact (k_ch = 25 kN/m) with tilt > 15°, or final tilt > 30°.');
 
@@ -455,6 +485,12 @@
     const wdErrText = (a.omega_d !== null && Number.isFinite(a.errOmegaDPct))
       ? fmtPct(a.errOmegaDPct)
       : '—';
+    const anaRatioTxt = a.omega_d !== null ? `${a.wdRatio.toFixed(3)}` : '0.000 (b ≥ b_c)';
+    const simRatioVal = (a.omega_d !== null && s.simOmegaD != null && s.w0 > 0) ? (s.simOmegaD / s.w0) : null;
+    const simRatioTxt = simRatioVal !== null ? `${simRatioVal.toFixed(3)}` : '0.000 (b ≥ b_c)';
+    const ratioNoteTxt = a.omega_d !== null
+      ? (params.zeta <= 0.20 ? 'Small-damping (ω≈ω₀)' : 'Damping-slowed')
+      : 'Non-oscillatory';
     const bounceAnaTxt = a.bounced
       ? 'Yes'
       : (a.linearTension ? 'No (brief F<0 clamped)' : 'No');
@@ -479,15 +515,21 @@
         <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${fmtPct(a.errEqSagPct)}</td>
       </tr>
       <tr class="border-b border-slate-800/80">
-        <td class="py-1.5 pr-2 text-slate-300">Damped Frequency ω_d (ζ &lt; 1)</td>
+        <td class="py-1.5 pr-2 text-slate-300">Damped Frequency ω_d (Eq. 15.26)</td>
         <td class="py-1.5 px-2 font-mono-tech text-sky-300">${wdText}</td>
         <td class="py-1.5 px-2 font-mono-tech text-slate-200">${simWdText}</td>
         <td class="py-1.5 pl-2 font-mono-tech text-slate-200">${wdErrText}</td>
       </tr>
+      <tr class="border-b border-slate-800/80">
+        <td class="py-1.5 pr-2 text-slate-300">Frequency Ratio ω_d / ω₀</td>
+        <td class="py-1.5 px-2 font-mono-tech text-sky-300">${anaRatioTxt}</td>
+        <td class="py-1.5 px-2 font-mono-tech text-slate-200">${simRatioTxt}</td>
+        <td class="py-1.5 pl-2 font-mono-tech text-slate-400 text-[10px]">${ratioNoteTxt}</td>
+      </tr>
       <tr>
         <td class="py-1.5 pr-2 text-slate-300">Bounce / Lift-Off</td>
         <td class="py-1.5 px-2 font-mono-tech text-sky-300">${bounceAnaTxt}</td>
-        <td class="py-1.5 px-2 font-mono-tech ${s.bounced ? 'text-amber-300' : 'text-emerald-300'}">${s.bounced ? 'Yes (>1.5 mm)' : 'No'}</td>
+        <td class="py-1.5 px-2 font-mono-tech ${s.bounced ? 'text-amber-300' : 'text-emerald-300'}">${s.bounced ? `Yes (${s.reboundCount}×, ${(s.maxReboundHeight_mm || 0).toFixed(1)} mm)` : 'No'}</td>
         <td class="py-1.5 pl-2 font-mono-tech text-slate-400">${(s.bounced === a.bounced) ? 'Match' : 'Diff'}</td>
       </tr>
     `;
@@ -554,30 +596,42 @@
     if (!s || s.simError) return;
 
     const W = params.m * params.g;
+    const alphaDecay = s.b_eff / (2.0 * params.m);
+    const a = simAnalytic;
+    const wdStr = (a && a.omega_d !== null)
+      ? `<span class="text-sky-300 font-semibold">${a.omega_d.toFixed(2)} rad/s</span> (&omega;/&omega;&#8320; = ${a.wdRatio.toFixed(3)})`
+      : `<span class="text-purple-300 font-semibold">0 rad/s (b &ge; b_c, non-oscillatory)</span>`;
+    const solLine = params.zeta < 0.9999
+      ? `x(t) = A&#8320;&middot;e<sup>&minus;&alpha;t</sup>cos(&omega;t + &phi;), &alpha; = b/(2m) = <span class="text-amber-300 font-semibold">${alphaDecay.toFixed(2)} s<sup>&minus;1</sup></span>, A&#8320; = <span class="text-amber-300 font-semibold">${a ? a.A0_axial_mm.toFixed(1) : '--'} mm</span>`
+      : (Math.abs(params.zeta - 1.0) <= 0.005
+        ? `Critically damped (b = b_c = ${s.b_crit.toFixed(1)} N&middot;s/m): x(t) = (A + Bt)e<sup>&minus;&omega;&#8320;t</sup> (&alpha; = ${alphaDecay.toFixed(2)} s<sup>&minus;1</sup>)`
+        : `Overdamped (b = ${s.b_eff.toFixed(1)} &gt; b_c = ${s.b_crit.toFixed(1)} N&middot;s/m): dual exponential decay, no oscillation`);
     const derivEl = document.getElementById('fbdDerivationSteps');
     if (derivEl) {
       derivEl.innerHTML =
-        `<div><span class="text-slate-400">1. Newton&rsquo;s 2nd Law:</span> &Sigma;F_y = N &minus; m&middot;g = m&middot;a_y (y = compression + down)</div>` +
-        `<div><span class="text-slate-400">2. Effective 4-Leg Stiffness:</span> k_eff = 4&middot;k_leg&middot;cos&sup2;&theta; = 4(${params.k_leg.toFixed(0)})cos&sup2;(${params.thetaDeg.toFixed(0)}&deg;) = <span class="text-sky-300 font-semibold">${s.k_eff.toFixed(0)} N/m</span></div>` +
-        `<div><span class="text-slate-400">3. Natural Freq &amp; Crit. Damping:</span> &omega;&#8320; = &radic;(k_eff/m) = <span class="text-sky-300 font-semibold">${s.w0.toFixed(1)} rad/s</span> &bull; b_crit = &radic;(4m&middot;k_eff) = <span class="text-purple-300 font-semibold">${s.b_crit.toFixed(1)} N&middot;s/m</span></div>` +
-        `<div><span class="text-slate-400">4. Damping Ratio &amp; Coeff:</span> &zeta; = b_eff/b_crit = <span class="text-emerald-300 font-semibold">${params.zeta.toFixed(2)}</span> &rArr; b_eff = <span class="text-purple-300 font-semibold">${s.b_eff.toFixed(1)} N&middot;s/m</span></div>` +
-        `<div><span class="text-slate-400">5. Governing ODE (&sect;15.5):</span> y&Prime; + 2&zeta;&omega;&#8320;y&prime; + &omega;&#8320;&sup2;y = g &rArr; y&Prime; + ${(2 * params.zeta * s.w0).toFixed(1)}y&prime; + ${(s.w0 * s.w0).toFixed(0)}y = ${params.g.toFixed(2)} (W = ${W.toFixed(1)} N)</div>`;
+        `<div><span class="text-slate-400">1. Force Balance &amp; ODE (Eq. 15.23):</span> ma = &minus;bv &minus; kx &rArr; m&middot;x&Prime; + b&middot;x&prime; + k&middot;x = 0 around y_eq = mg/k_eff = ${s.y_eq_mm.toFixed(1)} mm (W = ${W.toFixed(1)} N)</div>` +
+        `<div><span class="text-slate-400">2. Stiffness &amp; Critical Damping:</span> k_eff = 4k_leg cos&sup2;&theta; = <span class="text-sky-300 font-semibold">${s.k_eff.toFixed(0)} N/m</span> &bull; b_c = &radic;(4mk_eff) = <span class="text-purple-300 font-semibold">${s.b_crit.toFixed(1)} N&middot;s/m</span> &bull; b_eff = <span class="text-purple-300 font-semibold">${s.b_eff.toFixed(1)} N&middot;s/m</span> (&zeta; = ${params.zeta.toFixed(2)})</div>` +
+        `<div><span class="text-slate-400">3. Natural Freq (Eq. 15.25):</span> &omega;&#8320; = &radic;(k_eff/m) = <span class="text-sky-300 font-semibold">${s.w0.toFixed(2)} rad/s</span></div>` +
+        `<div><span class="text-slate-400">4. Damped Freq (Eq. 15.26):</span> &omega; = &radic;(&omega;&#8320;&sup2; &minus; (b/2m)&sup2;) = ${wdStr}</div>` +
+        `<div><span class="text-slate-400">5. Solution &amp; Envelope (Eq. 15.24, Fig. 15.26):</span> ${solLine}</div>`;
     }
     const p1 = document.getElementById('wt-p1-stat');
     if (p1) p1.textContent = `v₀ = ${s.vImpact.toFixed(2)} m/s (${simFallTime.toFixed(2)} s)`;
     const p2 = document.getElementById('wt-p2-stat');
-    if (p2) p2.textContent = `Peak: ${s.gMax.toFixed(1)} G / ${s.yMax_mm.toFixed(1)} mm`;
+    if (p2) p2.textContent = `Peak: ${s.gMax.toFixed(2)} G / ${s.yMax_mm.toFixed(1)} mm`;
     const p3 = document.getElementById('wt-p3-stat');
     if (p3) p3.textContent = `y_eq = ${s.y_eq_mm.toFixed(1)} mm (s_eq = ${s.s_eq_mm.toFixed(1)} mm)`;
 
     const rUnder = document.getElementById('wt-reg-under');
     const rFast = document.getElementById('wt-reg-fast');
+    const rCrit = document.getElementById('wt-reg-crit');
     const rOver = document.getElementById('wt-reg-over');
     const baseRow = 'w-full text-left flex items-baseline justify-between gap-2 px-2 py-1 rounded border transition ';
-    if (rUnder && rFast && rOver) {
+    if (rUnder && rFast && rCrit && rOver) {
       rUnder.className = baseRow + (params.zeta < 0.70 ? 'bg-amber-950/35 border-amber-500/50' : 'border-transparent hover:bg-slate-900');
-      rFast.className = baseRow + (params.zeta >= 0.70 && params.zeta <= 1.00 ? 'bg-emerald-950/35 border-emerald-500/50' : 'border-transparent hover:bg-slate-900');
-      rOver.className = baseRow + (params.zeta > 1.00 ? 'bg-purple-950/35 border-purple-500/50' : 'border-transparent hover:bg-slate-900');
+      rFast.className = baseRow + (params.zeta >= 0.70 && params.zeta < 0.99 ? 'bg-sky-950/35 border-sky-500/50' : 'border-transparent hover:bg-slate-900');
+      rCrit.className = baseRow + (params.zeta >= 0.99 && params.zeta <= 1.01 ? 'bg-emerald-950/35 border-emerald-500/50' : 'border-transparent hover:bg-slate-900');
+      rOver.className = baseRow + (params.zeta > 1.01 ? 'bg-purple-950/35 border-purple-500/50' : 'border-transparent hover:bg-slate-900');
     }
   }
 
@@ -1230,8 +1284,53 @@
       ctx.stroke();
     }
 
-    // Task 2: Analytic §15.5 dashed overlay on stroke plot when valid
+    // Task 2: Analytic §15.5 dashed overlay + OpenStax Fig. 15.26 exponential decay envelope on stroke plot
     if (isStrokePlot && simAnalytic && simAnalytic.valid && simAnalytic.series.length > 1) {
+      if (showEnvelope && params.zeta < 0.999) {
+        const envPts = simAnalytic.series.filter(pt => pt.t >= tStart && pt.t <= tEnd && pt.envUpper_mm !== null);
+        if (envPts.length > 1) {
+          ctx.save();
+          // Shaded envelope band between s_eq + A0*e^(-alpha*t) and s_eq - A0*e^(-alpha*t)
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.08)';
+          ctx.beginPath();
+          envPts.forEach((pt, idx) => {
+            const px = mapX(pt.t), py = mapY(Math.min(maxVal, Math.max(minVal, pt.envUpper_mm)));
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          for (let i = envPts.length - 1; i >= 0; i--) {
+            const pt = envPts[i];
+            ctx.lineTo(mapX(pt.t), mapY(Math.min(maxVal, Math.max(minVal, pt.envLower_mm))));
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          // Upper & lower exponential envelope curves
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+          ctx.lineWidth = 1.25;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          envPts.forEach((pt, idx) => {
+            const px = mapX(pt.t), py = mapY(Math.min(maxVal, Math.max(minVal, pt.envUpper_mm)));
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+
+          ctx.beginPath();
+          envPts.forEach((pt, idx) => {
+            const px = mapX(pt.t), py = mapY(Math.min(maxVal, Math.max(minVal, pt.envLower_mm)));
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(`±A₀e^(-${simAnalytic.alpha.toFixed(1)}t)`, padL + plotW - 4, padT + 11);
+          ctx.restore();
+        }
+      }
+
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
@@ -1761,7 +1860,7 @@
     readNum('H',  'H',        0.05, 1.0);
     readNum('k',  'k_leg',    200, 4000);
     readNum('th', 'thetaDeg', 15, 55);
-    readNum('z',  'zeta',     0.05, 1.50);
+    readNum('z',  'zeta',     0.0, 3.0);
     readNum('gl', 'gLimit',   3.0, 40.0);
     readNum('a',  'slopeDeg', 0, 35);
     readNum('p0', 'tiltDeg',  -25, 25);
@@ -1842,6 +1941,28 @@
   // =========================================================================
   // 12. CONTROLS, PLAYBACK & ANIMATION LOOP
   // =========================================================================
+  function computeCurrentBCrit() {
+    const cosT = Math.cos(P.degToRad(params.thetaDeg));
+    const kEff = 4.0 * params.k_leg * cosT * cosT;
+    return Math.sqrt(4.0 * params.m * kEff);
+  }
+
+  function syncBeffControls() {
+    const bCrit = computeCurrentBCrit();
+    const bMax = Math.max(10, 3.0 * bCrit);
+    const bEff = params.zeta * bCrit;
+    const slB = document.getElementById('sl-beff');
+    const numB = document.getElementById('num-beff');
+    if (slB) {
+      slB.max = bMax.toFixed(1);
+      slB.value = Math.min(bMax, Math.max(0, bEff)).toFixed(1);
+    }
+    if (numB && document.activeElement !== numB) {
+      numB.max = bMax.toFixed(1);
+      numB.value = bEff.toFixed(1);
+    }
+  }
+
   function syncAllControlsFromParams() {
     SLIDER_SPECS.forEach(s => {
       const el = document.getElementById(s.id);
@@ -1849,6 +1970,7 @@
       const valEl = document.getElementById(s.valId);
       if (valEl) valEl.textContent = s.fmt(params[s.key]);
     });
+    syncBeffControls();
 
     ['earth', 'moon', 'mars'].forEach(e => {
       const btn = document.getElementById(`env-${e}`);
@@ -1920,6 +2042,7 @@
     params.zeta = z;
     document.getElementById('sl-zeta').value = String(z);
     document.getElementById('val-zeta').textContent = z.toFixed(2);
+    syncBeffControls();
     runSimulation();
     triggerDrop();
   }
@@ -2049,9 +2172,34 @@
       el.addEventListener('input', () => {
         params[s.key] = parseFloat(el.value);
         document.getElementById(s.valId).textContent = s.fmt(params[s.key]);
+        syncBeffControls();
         runSimulation();
         triggerDrop();
       });
+    });
+
+    // Direct b_eff (N*s/m) slider & numeric input synced with zeta
+    const applyBeffInput = rawVal => {
+      const bVal = parseFloat(rawVal);
+      if (!Number.isFinite(bVal)) return;
+      const bCrit = Math.max(1e-6, computeCurrentBCrit());
+      const newZeta = Math.min(3.0, Math.max(0.0, bVal / bCrit));
+      params.zeta = newZeta;
+      const slZ = document.getElementById('sl-zeta');
+      if (slZ) slZ.value = newZeta.toFixed(2);
+      const valZ = document.getElementById('val-zeta');
+      if (valZ) valZ.textContent = newZeta.toFixed(2);
+      syncBeffControls();
+      runSimulation();
+      triggerDrop();
+    };
+    document.getElementById('sl-beff')?.addEventListener('input', e => applyBeffInput(e.target.value));
+    document.getElementById('num-beff')?.addEventListener('input', e => applyBeffInput(e.target.value));
+
+    // Toggle for OpenStax Fig. 15.26 exponential decay envelope overlay on #plotY
+    document.getElementById('chkShowEnvelope')?.addEventListener('change', e => {
+      showEnvelope = Boolean(e.target.checked);
+      drawPlots(simTime);
     });
 
     document.querySelectorAll('[data-env]').forEach(btn => {
@@ -2254,7 +2402,7 @@
       params.m = Math.min(5.0, Math.max(0.5, inp.m));
       params.H = Math.min(1.0, Math.max(0.05, (inp.v0 * inp.v0) / (2 * params.g)));
       params.k_leg = Math.min(4000, Math.max(200, r.k_leg));
-      params.zeta = Math.min(1.5, Math.max(0.05, r.zeta));
+      params.zeta = Math.min(3.0, Math.max(0.0, r.zeta));
       params.gLimit = Math.min(40.0, Math.max(3.0, inp.gLimit));
       params.slopeDeg = 0; params.tiltDeg = 0; params.vx0 = 0;
       syncAllControlsFromParams();
